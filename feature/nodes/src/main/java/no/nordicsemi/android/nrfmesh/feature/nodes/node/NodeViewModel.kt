@@ -1,8 +1,5 @@
 package no.nordicsemi.android.nrfmesh.feature.nodes.node
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeviceHub
-import androidx.compose.material.icons.outlined.Timer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -33,13 +30,11 @@ import no.nordicsemi.android.nrfmesh.core.common.unknownApplicationKeys
 import no.nordicsemi.android.nrfmesh.core.common.unknownNetworkKeys
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.NetworkConnectionState
-import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
 import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
 import no.nordicsemi.android.nrfmesh.core.data.configurator.enqueueReconfiguration
 import no.nordicsemi.kotlin.mesh.core.messages.AcknowledgedConfigMessage
 import no.nordicsemi.kotlin.mesh.core.messages.ConfigResponse
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigCompositionDataGet
-import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigDefaultTtlGet
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.NetworkKey
@@ -50,7 +45,7 @@ import kotlin.uuid.Uuid
 @HiltViewModel(assistedFactory = NodeViewModel.Factory::class)
 internal class NodeViewModel @AssistedInject internal constructor(
     private val repository: CoreDataRepository,
-    @param:IoDispatcher ioDispatcher: CoroutineDispatcher,
+    @IoDispatcher ioDispatcher: CoroutineDispatcher,
     @Assisted uuid: String,
 ) : ViewModel() {
     // The configuration is executed in its own scope, so that it does not run on the main thread.
@@ -146,34 +141,14 @@ internal class NodeViewModel @AssistedInject internal constructor(
         val node = selectedNode
         // Config messages can only be sent if the device key is known.
         if (node.deviceKey == null) return
-        if (node.isCompositionDataReceived && node.defaultTTL != null) return
+        val tasks = discoveryTasks(node = node)
+        if (tasks.isEmpty()) return
         if (configurationJob?.isActive == true) return
         configurationJob = configurationScope.launch {
             // A node that was not provisioned by this app, e.g. the node of another provisioner
             // that was added via settings, has no enqueued tasks, so the missing data is requested
             // here. The tasks are shown in the configuration tasks sheet.
-            if (uiState.value.tasks.isEmpty()) {
-                if (!node.isCompositionDataReceived) {
-                    messenger.enqueueTask(
-                        task = ConfigTask(
-                            icon = Icons.Outlined.DeviceHub,
-                            label = "Reading composition data",
-                            message = ConfigCompositionDataGet(page = 0x00u),
-                            target = node
-                        )
-                    )
-                }
-                if (node.defaultTTL == null) {
-                    messenger.enqueueTask(
-                        task = ConfigTask(
-                            icon = Icons.Outlined.Timer,
-                            label = "Reading default TTL",
-                            message = ConfigDefaultTtlGet(),
-                            target = node
-                        )
-                    )
-                }
-            }
+            if (uiState.value.tasks.isEmpty()) tasks.forEach { messenger.enqueueTask(task = it) }
             // Add a small delay to ensure proxy filter is set up before sending the message.
             // The delay is placed here so that the UI gets populated before sending. The local
             // node does not use the proxy, so there is nothing to wait for.
