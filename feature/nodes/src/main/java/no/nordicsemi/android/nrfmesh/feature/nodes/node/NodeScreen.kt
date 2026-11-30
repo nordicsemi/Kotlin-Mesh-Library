@@ -161,18 +161,28 @@ internal fun NodeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = stringResource(id = R.string.title_elements)
             )
-            nodeData.elements.forEach { element ->
-                key(element.index) {
-                    ElementRow(
-                        element = element,
-                        isSelected = (selectedItem as? ClickableNodeInfoItem.Element)?.address
-                                == element.unicastAddress.address
-                                && highlightSelectedItem,
-                        onElementsClicked = { onElementClicked(element.unicastAddress.address) }
-                    )
+            if (nodeData.isCompositionDataReceived) {
+                nodeData.elements.forEach { element ->
+                    key(element.index) {
+                        ElementRow(
+                            element = element,
+                            isSelected = (selectedItem as? ClickableNodeInfoItem.Element)?.address
+                                    == element.unicastAddress.address
+                                    && highlightSelectedItem,
+                            onElementsClicked = { onElementClicked(element.unicastAddress.address) }
+                        )
+                    }
                 }
+            } else {
+                ElevatedCardItem(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    imageVector = Icons.Outlined.DeviceHub,
+                    title = stringResource(id = R.string.label_composition_data_not_received)
+                )
             }
-            if (node.primaryElement.models.any { it.isSceneServer() }) {
+            if (nodeData.isCompositionDataReceived &&
+                node.primaryElement.models.any { it.isSceneServer() }
+            ) {
                 SectionTitle(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     title = stringResource(id = R.string.label_scenes)
