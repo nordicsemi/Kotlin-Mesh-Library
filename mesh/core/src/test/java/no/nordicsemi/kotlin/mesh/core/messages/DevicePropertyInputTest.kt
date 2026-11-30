@@ -1,6 +1,5 @@
 package no.nordicsemi.kotlin.mesh.core.messages
 
-import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,7 +41,7 @@ class DevicePropertyInputTest {
 
     @Test
     fun testAverageValueWithAnUnknownDuration() {
-        val characteristic = DevicePropertyCharacteristic.AverageVoltage(BigDecimal("12"), null)
+        val characteristic = DevicePropertyCharacteristic.AverageVoltage("12".toDecimal(), null)
         assertEquals("12.0 V averaged over an unknown time", characteristic.description)
     }
 
@@ -96,7 +95,7 @@ class DevicePropertyInputTest {
     @Test
     fun testFieldsHaveTheRangeOfTheirCharacteristic() {
         val field = DeviceProperty.PRESENT_INPUT_CURRENT.inputFields?.single()
-        assertEquals(BigDecimal("0")..BigDecimal("655.34"), field?.range)
+        assertEquals("0".toDecimal().."655.34".toDecimal(), field?.range)
         assertEquals("A", field?.unit)
     }
 

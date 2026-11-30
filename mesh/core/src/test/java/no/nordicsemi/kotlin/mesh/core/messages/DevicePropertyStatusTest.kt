@@ -1,6 +1,5 @@
 package no.nordicsemi.kotlin.mesh.core.messages
 
-import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -21,9 +20,9 @@ class DevicePropertyStatusTest {
         assertContentEquals(bytes.map { it.toByte() }.toByteArray(), value.data, property.name)
     }
 
-    private fun assertDecimal(expected: String, actual: BigDecimal?) {
+    private fun assertDecimal(expected: String, actual: Decimal?) {
         assertNotNull(actual)
-        assertEquals(0, BigDecimal(expected).compareTo(actual), "expected $expected but was $actual")
+        assertEquals(expected.toDecimal(), actual, "expected $expected but was $actual")
     }
 
     // MARK: - Acceleration

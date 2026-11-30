@@ -49,6 +49,7 @@ import no.nordicsemi.android.nrfmesh.core.ui.MeshIconButton
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
 import no.nordicsemi.android.nrfmesh.feature.models.R
 import no.nordicsemi.kotlin.mesh.core.messages.Altitude
+import no.nordicsemi.kotlin.mesh.core.messages.Decimal
 import no.nordicsemi.kotlin.mesh.core.messages.FloorNumber
 import no.nordicsemi.kotlin.mesh.core.messages.Latitude
 import no.nordicsemi.kotlin.mesh.core.messages.LocalLocationStatusMessage
@@ -61,7 +62,6 @@ import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericLocationLocalGet
 import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericLocationLocalSetUnacknowledged
 import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericLocationLocalStatus
 import no.nordicsemi.kotlin.mesh.core.model.Model
-import java.math.BigDecimal
 
 /** The global and local location last read from a Generic Location Server. */
 internal class LocationState {
@@ -368,4 +368,4 @@ internal fun FloorNumber.describe(resources: Resources): String = when {
 
 /** Milliseconds as seconds, or millimeters as meters, without trailing zeros: 125 -> 0.125. */
 internal fun Long.thousandthsToString(): String =
-    BigDecimal(this).movePointLeft(3).stripTrailingZeros().toPlainString()
+    Decimal(unscaled = this, scale = 3).stripTrailingZeros().toPlainString()

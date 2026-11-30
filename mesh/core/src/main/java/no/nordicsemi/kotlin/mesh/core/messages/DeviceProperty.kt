@@ -6,7 +6,6 @@ import no.nordicsemi.kotlin.data.IntFormat
 import no.nordicsemi.kotlin.data.getShort
 import no.nordicsemi.kotlin.data.getUInt
 import no.nordicsemi.kotlin.data.getUShort
-import java.math.BigDecimal
 import no.nordicsemi.kotlin.data.ByteOrder
 import kotlin.time.Instant
 
@@ -817,7 +816,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     sensingDuration = TimeExponential.from(rawValue = data[offset + 5].toUByte()),
                 )
 
-            // UInt8 -> BigDecimal?
+            // UInt8 -> Decimal?
             LIGHT_CONTROL_REGULATOR_ACCURACY, OUTPUT_RIPPLE_VOLTAGE_SPECIFICATION,
             INPUT_VOLTAGE_RIPPLE_SPECIFICATION, OUTPUT_CURRENT_PERCENT,
             LUMEN_MAINTENANCE_FACTOR, MOTION_SENSED, MOTION_THRESHOLD,
@@ -829,14 +828,14 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data[offset]
                         .toUByte()
                         .toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..HUNDRED,
                             resolution = HALF,
                             unknownValue = 0xFF,
                         )
                 )
 
-            // Int8 -> BigDecimal?
+            // Int8 -> Decimal?
             DESIRED_AMBIENT_TEMPERATURE, PRESENT_AMBIENT_TEMPERATURE,
             PRESENT_INDOOR_AMBIENT_TEMPERATURE, PRESENT_OUTDOOR_AMBIENT_TEMPERATURE,
                 ->
@@ -844,8 +843,8 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                 else DevicePropertyCharacteristic.Temperature8(
                     value = data[offset]
                         .toLong()
-                        .toDecimal(
-                            range = BigDecimal("-64.0")..BigDecimal("63.0"),
+                        .toScaled(
+                            range = "-64.0".toDecimal().."63.0".toDecimal(),
                             resolution = HALF,
                             unknownValue = 0x7F,
                         )
@@ -906,7 +905,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                         .unlessUnknown(UNKNOWN_16)
                 )
 
-            // UInt16 -> BigDecimal?
+            // UInt16 -> Decimal?
             PRESENT_AMBIENT_RELATIVE_HUMIDITY, PRESENT_INDOOR_RELATIVE_HUMIDITY,
             PRESENT_OUTDOOR_RELATIVE_HUMIDITY,
                 ->
@@ -914,7 +913,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                 else DevicePropertyCharacteristic.Humidity(
                     value = data
                         .getUShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN).toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..HUNDRED,
                             resolution = CENTI,
                             unknownValue = 0xFFFF,
@@ -927,7 +926,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data
                         .getUShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..MAX_CURRENT,
                             resolution = CENTI,
                             unknownValue = 0xFFFF,
@@ -940,7 +939,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data
                         .getUShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..MAX_CURRENT,
                             resolution = CENTI,
                             unknownValue = 0xFFFF,
@@ -957,7 +956,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data
                         .getUShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..MAX_VOLTAGE,
                             resolution = VOLTAGE_RESOLUTION,
                             unknownValue = 0xFFFF,
@@ -970,7 +969,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data
                         .getUShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
+                        .toScaled(
                             range = ZERO..MAX_VOLTAGE,
                             resolution = VOLTAGE_RESOLUTION,
                             unknownValue = 0xFFFF,
@@ -978,21 +977,21 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     sensingDuration = TimeExponential.from(rawValue = data[offset + 2].toUByte()),
                 )
 
-            // Int16 -> BigDecimal?
+            // Int16 -> Decimal?
             PRECISE_PRESENT_AMBIENT_TEMPERATURE, PRESENT_DEVICE_OPERATING_TEMPERATURE ->
                 if (!valid) DevicePropertyCharacteristic.Temperature(null)
                 else DevicePropertyCharacteristic.Temperature(
                     value = data
                         .getShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
-                            range = BigDecimal("-273.15")..BigDecimal("327.67"),
+                        .toScaled(
+                            range = "-273.15".toDecimal().."327.67".toDecimal(),
                             resolution = CENTI,
                             unknownValue = -32768,
                         )
                 )
 
-            // UInt24 -> BigDecimal?
+            // UInt24 -> Decimal?
             LIGHT_CONTROL_AMBIENT_LUX_LEVEL_ON, LIGHT_CONTROL_AMBIENT_LUX_LEVEL_PROLONG,
             LIGHT_CONTROL_AMBIENT_LUX_LEVEL_STANDBY, PRESENT_AMBIENT_LIGHT_LEVEL,
             PRESENT_ILLUMINANCE,
@@ -1006,7 +1005,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                             order = ByteOrder.LITTLE_ENDIAN
                         )
                         .toLong()
-                        .toDecimal(resolution = CENTI, unknownValue = 0xFFFFFF)
+                        .toScaled(resolution = CENTI, unknownValue = 0xFFFFFF)
                 )
 
             ACTIVE_POWER_LOADSIDE, LUMINAIRE_NOMINAL_INPUT_POWER,
@@ -1021,7 +1020,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                             order = ByteOrder.LITTLE_ENDIAN
                         )
                         .toLong()
-                        .toDecimal(resolution = DECI, unknownValue = 0xFFFFFF)
+                        .toScaled(resolution = DECI, unknownValue = 0xFFFFFF)
                 )
 
             // UInt24 -> UInt24?
@@ -1100,7 +1099,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                 }
             }
 
-            // UInt32 -> BigDecimal
+            // UInt32 -> Decimal
             PRESSURE, AIR_PRESSURE ->
                 if (!valid) DevicePropertyCharacteristic.Pressure(ZERO)
                 else DevicePropertyCharacteristic.Pressure(
@@ -1111,7 +1110,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                             order = ByteOrder.LITTLE_ENDIAN
                         )
                         .toLong()
-                        .toDecimal(resolution = DECI)
+                        .toScaled(resolution = DECI)
                 )
 
             // UInt24 -> ValidDecimal?
@@ -1129,7 +1128,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                             UNKNOWN_24 -> null
                             UNKNOWN_24 - 1u -> ValidDecimal.Invalid
                             else -> ValidDecimal.Valid(
-                                value.toLong().toDecimal(resolution = DECI)
+                                value.toLong().toScaled(resolution = DECI)
                             )
                         }
                     )
@@ -1249,7 +1248,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     value = data[offset]
                         .toUByte()
                         .toLong()
-                        .toDecimal(range = ZERO..HUNDRED, resolution = HALF, unknownValue = 0xFF)
+                        .toScaled(range = ZERO..HUNDRED, resolution = HALF, unknownValue = 0xFF)
                 )
 
             COARSE_PRESENT_AMBIENT_LIGHT_LEVEL ->
@@ -1262,12 +1261,12 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
             PRESENT_AMBIENT_TEMPERATURE_AND_COARSE_AMBIENT_RELATIVE_HUMIDITY ->
                 if (!valid) DevicePropertyCharacteristic.TemperatureAndHumidity8(null, null)
                 else DevicePropertyCharacteristic.TemperatureAndHumidity8(
-                    temperature = data[offset].toLong().toDecimal(
-                        range = BigDecimal("-64.0")..BigDecimal("63.0"),
+                    temperature = data[offset].toLong().toScaled(
+                        range = "-64.0".toDecimal().."63.0".toDecimal(),
                         resolution = HALF,
                         unknownValue = 0x7F,
                     ),
-                    humidity = data[offset + 1].toUByte().toLong().toDecimal(
+                    humidity = data[offset + 1].toUByte().toLong().toScaled(
                         range = ZERO..HUNDRED,
                         resolution = HALF,
                         unknownValue = 0xFF,
@@ -1280,15 +1279,15 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                     temperature = data
                         .getShort(offset = offset, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(
-                            range = BigDecimal("-273.15")..BigDecimal("327.67"),
+                        .toScaled(
+                            range = "-273.15".toDecimal().."327.67".toDecimal(),
                             resolution = CENTI,
                             unknownValue = -32768,
                         ),
                     humidity = data
                         .getUShort(offset = offset + 2, order = ByteOrder.LITTLE_ENDIAN)
                         .toLong()
-                        .toDecimal(range = ZERO..HUNDRED, resolution = CENTI, unknownValue = 0xFFFF),
+                        .toScaled(range = ZERO..HUNDRED, resolution = CENTI, unknownValue = 0xFFFF),
                 )
 
             // 1 x Percentage 8 Steps and N x Percentage 8
@@ -1299,7 +1298,7 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
                 else DevicePropertyCharacteristic.SubSensorWeights(
                     steps = data[offset].toUByte().takeIf { it != 0xFF.toUByte() },
                     weights = List(length - 1) { i ->
-                        data[offset + 1 + i].toUByte().toLong().toDecimal(
+                        data[offset + 1 + i].toUByte().toLong().toScaled(
                             range = ZERO..HUNDRED,
                             resolution = HALF,
                             unknownValue = 0xFF,
@@ -1370,15 +1369,15 @@ enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyNam
          */
         fun from(id: UShort): DeviceProperty? = entries.find { it.id == id }
 
-        private val ZERO: BigDecimal = BigDecimal.ZERO
-        private val HUNDRED: BigDecimal = BigDecimal("100")
-        private val HALF: BigDecimal = BigDecimal("0.5")
-        private val DECI: BigDecimal = BigDecimal("0.1")
-        private val CENTI: BigDecimal = BigDecimal("0.01")
-        private val MILLI: BigDecimal = BigDecimal("0.001")
-        private val VOLTAGE_RESOLUTION: BigDecimal = BigDecimal("0.015625")
-        private val MAX_CURRENT: BigDecimal = BigDecimal("655.34")
-        private val MAX_VOLTAGE: BigDecimal = BigDecimal("1022")
+        private val ZERO: Decimal = Decimal.ZERO
+        private val HUNDRED: Decimal = "100".toDecimal()
+        private val HALF: Decimal = "0.5".toDecimal()
+        private val DECI: Decimal = "0.1".toDecimal()
+        private val CENTI: Decimal = "0.01".toDecimal()
+        private val MILLI: Decimal = "0.001".toDecimal()
+        private val VOLTAGE_RESOLUTION: Decimal = "0.015625".toDecimal()
+        private val MAX_CURRENT: Decimal = "655.34".toDecimal()
+        private val MAX_VOLTAGE: Decimal = "1022".toDecimal()
 
         private val UNKNOWN_16 = 0xFFFF.toUShort()
         private val UNKNOWN_24 = 0xFFFFFFu
@@ -1431,42 +1430,42 @@ private fun UInt.unlessUnknown(unknownValue: UInt): UInt? =
     if (this == unknownValue) null else this
 
 /**
- * Converts the value to a [BigDecimal] with the given resolution, clamped to the given range.
+ * Converts the value to a [Decimal] with the given resolution, clamped to the given range.
  */
-private fun Long.toDecimal(
-    range: ClosedRange<BigDecimal>? = null,
-    resolution: BigDecimal,
-): BigDecimal {
-    val value = BigDecimal(this).multiply(resolution)
+private fun Long.toScaled(
+    range: ClosedRange<Decimal>? = null,
+    resolution: Decimal,
+): Decimal {
+    val value = Decimal(this) * resolution
     return range?.let { value.coerceIn(it.start, it.endInclusive) } ?: value
 }
 
 /**
- * Converts the value to a [BigDecimal], or `null` when it is equal to the unknown value.
+ * Converts the value to a [Decimal], or `null` when it is equal to the unknown value.
  */
-private fun Long.toDecimal(
-    range: ClosedRange<BigDecimal>? = null,
-    resolution: BigDecimal,
+private fun Long.toScaled(
+    range: ClosedRange<Decimal>? = null,
+    resolution: Decimal,
     unknownValue: Long,
-): BigDecimal? = if (this == unknownValue) null else toDecimal(range, resolution)
+): Decimal? = if (this == unknownValue) null else toScaled(range, resolution)
 
 /**
  * Converts a signed value to a [ValidDecimal], where one value means out of range and another that
  * the value is not known.
  */
-private fun Long.toAxis(resolution: BigDecimal, invalidValue: Long, unknownValue: Long): ValidDecimal? =
+private fun Long.toAxis(resolution: Decimal, invalidValue: Long, unknownValue: Long): ValidDecimal? =
     when (this) {
         unknownValue -> null
         invalidValue -> ValidDecimal.Invalid
-        else -> ValidDecimal.Valid(BigDecimal(this).multiply(resolution))
+        else -> ValidDecimal.Valid(Decimal(this) * resolution)
     }
 
 /**
  * Converts a 32-bit value to a [ValidDecimal], where 0xFFFFFFFE means invalid and 0xFFFFFFFF
  * that the value is not known.
  */
-private fun UInt.toValidDecimal(resolution: BigDecimal): ValidDecimal? = when (this) {
+private fun UInt.toValidDecimal(resolution: Decimal): ValidDecimal? = when (this) {
     0xFFFFFFFFu -> null
     0xFFFFFFFEu -> ValidDecimal.Invalid
-    else -> ValidDecimal.Valid(BigDecimal(toLong()).multiply(resolution))
+    else -> ValidDecimal.Valid(Decimal(toLong()) * resolution)
 }
