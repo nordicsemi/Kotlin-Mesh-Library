@@ -216,7 +216,7 @@ private fun UnicastAddress(
 ) {
     val resources = LocalResources.current
     val initialValue by remember(key1 = provisioner.uuid) {
-        mutableStateOf(address?.address?.toString(radix = 16)?.uppercase() ?: "")
+        mutableStateOf(address?.toHexString(addPrefix = false) ?: "")
     }
     var value by rememberSaveable(
         stateSaver = TextFieldValue.Saver,
@@ -294,9 +294,10 @@ private fun UnicastAddress(
                                     onEditableStateChanged()
                                     value = if (provisioner.hasConfigurationCapabilities) {
                                         TextFieldValue(
-                                            text = address?.toHexString() ?: "",
+                                            text = address?.toHexString(addPrefix = false) ?: "",
                                             selection = TextRange(
-                                                index = (address?.toHexString() ?: "").length
+                                                index = (address?.toHexString(addPrefix = false)
+                                                    ?: "").length
                                             )
                                         )
                                     } else {
@@ -370,7 +371,7 @@ private fun UnicastAddress(
                         title = stringResource(id = R.string.label_unicast_address),
                         subtitle = value.text
                             .takeIf { it.isNotEmpty() }
-                            ?.let { "0x${it.uppercase()}" }
+                            ?.let { "0x${it.uppercase().padStart(length = 4, padChar = '0')}" }
                             ?: stringResource(id = R.string.label_not_assigned),
                         trailingComposable = {
                             IconButton(
