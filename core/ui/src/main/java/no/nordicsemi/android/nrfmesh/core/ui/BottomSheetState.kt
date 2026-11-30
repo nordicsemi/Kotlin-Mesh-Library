@@ -32,7 +32,21 @@ fun bottomSheetVisibleHeight(headerHeight: Dp = 96.dp): Dp? {
     val sheetState = LocalBottomSheetState.current ?: return null
     val screenHeight = LocalWindowInfo.current.containerSize.height
     val offset = runCatching { sheetState.requireOffset() }.getOrNull() ?: return 0.dp
-    return with(LocalDensity.current) { (screenHeight - offset).toDp() }
-        .minus(headerHeight)
-        .coerceAtLeast(0.dp)
+    return with(LocalDensity.current) {
+        visibleSheetHeight(
+            screenHeight = screenHeight.toDp(),
+            offset = offset.toDp(),
+            headerHeight = headerHeight
+        )
+    }
 }
+
+/**
+ * Returns the height of the part of the sheet below its header that is on the screen.
+ *
+ * @param screenHeight Height of the screen.
+ * @param offset       Distance from the top of the screen to the top of the sheet.
+ * @param headerHeight Height taken by the drag handle and the header of the sheet.
+ */
+internal fun visibleSheetHeight(screenHeight: Dp, offset: Dp, headerHeight: Dp): Dp =
+    (screenHeight - offset - headerHeight).coerceAtLeast(0.dp)
