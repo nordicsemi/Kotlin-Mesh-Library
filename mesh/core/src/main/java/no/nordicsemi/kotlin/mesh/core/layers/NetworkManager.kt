@@ -27,6 +27,7 @@ import no.nordicsemi.kotlin.mesh.core.MeshNetworkManager
 import no.nordicsemi.kotlin.mesh.core.ProxyFilterEventHandler
 import no.nordicsemi.kotlin.mesh.core.layers.access.AccessLayer
 import no.nordicsemi.kotlin.mesh.core.layers.access.Busy
+import no.nordicsemi.kotlin.mesh.core.layers.access.Timeout
 import no.nordicsemi.kotlin.mesh.core.layers.lowertransport.LowerTransportLayer
 import no.nordicsemi.kotlin.mesh.core.layers.network.NetworkLayer
 import no.nordicsemi.kotlin.mesh.core.layers.uppertransport.UpperTransportLayer
@@ -216,6 +217,9 @@ internal class NetworkManager internal constructor(
                                 )
                             }: $it"
                         }
+                        // The timeout is reported as an access error, like iOS does, so it is not
+                        // mistaken for the cancellation of the caller.
+                        throw Timeout()
                     }
                     throw it
                 }
