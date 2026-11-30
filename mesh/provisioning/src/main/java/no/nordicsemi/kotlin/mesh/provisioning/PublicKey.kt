@@ -42,13 +42,18 @@ sealed class PublicKey {
  *
  * This enumeration is used to specify the Public Key type during provisioning.
  *
- * @property NO_OOB_PUBLIC_KEY   No OOB public key is used.
- * @property OOB_PUBLIC_KEY      OOB public key is used.
  * @property value               Value of a given public key method.
  * @property debugDescription    Debug description of a given public key method.
  */
 enum class PublicKeyMethod {
+    /**
+     * No OOB public key is used.
+     */
     NO_OOB_PUBLIC_KEY,
+
+    /**
+     * OOB public key is used.
+     */
     OOB_PUBLIC_KEY;
 
     val value: UByte

@@ -465,9 +465,9 @@ private fun GlobalControls(
  * the body and the actions are padded the same way.
  */
 @Composable
-private fun ControlsCard(
+internal fun ControlsCard(
     body: @Composable ColumnScope.() -> Unit,
-    actions: @Composable RowScope.() -> Unit,
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     OutlinedCard(modifier = Modifier.padding(horizontal = 16.dp)) {
         Column(
@@ -477,14 +477,16 @@ private fun ControlsCard(
                 .padding(horizontal = 16.dp),
             content = body
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.End,
-            content = actions
-        )
+        actions?.let {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End,
+                content = it
+            )
+        }
     }
 }
 
@@ -713,7 +715,7 @@ private fun LocalControls(
  * title, and the selected option is shown below it, as in the retransmit settings.
  */
 @Composable
-private fun SliderField(
+internal fun SliderField(
     icon: ImageVector,
     label: String,
     options: List<String>,
@@ -722,15 +724,7 @@ private fun SliderField(
     onSelected: (Int) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                modifier = Modifier.padding(end = 16.dp),
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(text = label, style = MaterialTheme.typography.bodyLarge)
-        }
+        MeshSingleLineListItem(imageVector = icon, title = label)
         Slider(
             modifier = Modifier.padding(start = 42.dp),
             value = selectedIndex.toFloat(),

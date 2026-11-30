@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -49,6 +50,8 @@ import no.nordicsemi.android.nrfmesh.core.data.model.GenericOnOffServer
 import no.nordicsemi.android.nrfmesh.core.data.model.GenericPowerOnOffClient
 import no.nordicsemi.android.nrfmesh.core.data.model.LightLCClient
 import no.nordicsemi.android.nrfmesh.core.data.model.LightLightnessClient
+import no.nordicsemi.android.nrfmesh.core.data.model.HealthFaults
+import no.nordicsemi.android.nrfmesh.core.data.model.HealthStatusTracker
 import no.nordicsemi.android.nrfmesh.core.data.model.SceneServer
 import no.nordicsemi.android.nrfmesh.core.data.model.SceneSetupServer
 import no.nordicsemi.android.nrfmesh.core.data.model.vendor.lepairing.PairingInitiatorClient
@@ -137,6 +140,14 @@ class CoreDataRepository @Inject constructor(
         field = MutableStateFlow(value = emptyMap())
 
     val networkEvents: SharedFlow<NetworkEvent> = meshNetworkManager.networkEvents
+
+    private val healthStatusTracker = HealthStatusTracker()
+
+    /**
+     * The faults last reported by the Health Servers, by the address of the sending element. They
+     * are kept while no screen is observing the network.
+     */
+    val healthFaults: StateFlow<Map<Address, HealthFaults>> = healthStatusTracker.faults
     val meshNetwork: MeshNetwork?
         get() = meshNetworkManager.network
 
@@ -156,7 +167,21 @@ class CoreDataRepository @Inject constructor(
     val ivUpdateTestMode: Boolean
         get() = meshNetworkManager.networkParameters.ivUpdateTestMode
 
-    private val ioScope = CoroutineScope(context = SupervisorJob() + ioDispatcher)
+    // The Mcu Manager transport runs in this scope. A failure of the transport, e.g. the device
+    // disconnecting while it is pairing, is reported to the caller of the transport, but can also
+    // be thrown in the transport's own coroutine, where it would crash the app if it was not
+    // handled. The transport is released, so that the next attempt starts with a new one.
+    private val ioScope = CoroutineScope(
+        context = SupervisorJob() + ioDispatcher +
+                CoroutineExceptionHandler { _, throwable ->
+                    logger.log(
+                        message = { "Uncaught exception in the repository scope: ${throwable.message}" },
+                        category = LogCategory.MODEL,
+                        level = LogLevel.WARNING
+                    )
+                    if (throwable is McuMgrException) releaseMcuMgrTransport()
+                }
+    )
 
     val messengers = Messengers(meshNetworkManager = meshNetworkManager)
 
@@ -174,6 +199,7 @@ class CoreDataRepository @Inject constructor(
         // Observe proxy connection state changes
         observerAutomaticProxyConnectionState()
         observeDeveloperSettingsState()
+        networkEvents.onEach(healthStatusTracker::onEvent).launchIn(scope = ioScope)
     }
 
     fun close() {
@@ -302,6 +328,7 @@ class CoreDataRepository @Inject constructor(
      * the correct network.
      */
     private fun onMeshNetworkChanged() {
+        healthStatusTracker.clear()
         val defaultTransitionTimeServer = GenericDefaultTransitionTimeServer(
             storage = storage,
             uuid = meshNetwork?.uuid
