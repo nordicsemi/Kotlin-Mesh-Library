@@ -494,6 +494,12 @@ data class Provisioner internal constructor(
                 true -> network.add(node = node)
                 else -> node._primaryUnicastAddress = address
             }
+            // Reassign the local elements of the local provisioner. This re-initiates them with
+            // the new address, cutting those that no longer fit and restoring the ones that were
+            // cut before and fit now.
+            if (network.localProvisioner?.uuid == uuid) {
+                network._localElements = network._localElements
+            }
             network.updateTimestamp()
         }
     }

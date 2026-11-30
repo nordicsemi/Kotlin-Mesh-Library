@@ -1,7 +1,9 @@
 package no.nordicsemi.kotlin.mesh.core.model
 
+import no.nordicsemi.kotlin.mesh.core.exception.AddressNotInAllocatedRanges
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -18,6 +20,52 @@ class ProvisionerNodeTest {
         name = name,
         allocatedUnicastRanges = mutableListOf(range)
     )
+
+    private fun networkWithLocalElements(elements: Int): Pair<MeshNetwork, Provisioner> {
+        val network = network()
+        val local = provisioner("Local", UnicastRange(0x0001, 0x0010))
+        network.add(provisioner = local, address = UnicastAddress(0x0001u))
+        network._localElements = MutableList(elements) { Element(location = Location.UNKNOWN) }
+        return network to local
+    }
+
+    /**
+     * Places the node at the last address and re-applies the local elements, as happens when a
+     * stored network is loaded, which cuts the elements that do not fit.
+     */
+    private fun cutAtTheLastAddress(network: MeshNetwork, local: Provisioner) {
+        assertNotNull(local.node)._primaryUnicastAddress = UnicastAddress(0x0010u)
+        network._localElements = network._localElements
+    }
+
+    @Test
+    fun testAssigningTheLastAddressIsRejectedWhenTheElementsDoNotFit() {
+        val (_, local) = networkWithLocalElements(elements = 2)
+
+        assertFailsWith<AddressNotInAllocatedRanges> {
+            local.assign(address = UnicastAddress(0x0010u))
+        }
+        assertEquals(expected = 2, actual = assertNotNull(local.node).elementsCount)
+    }
+
+    @Test
+    fun testElementsThatDoNotFitAreCutAtTheLastAddress() {
+        val (network, local) = networkWithLocalElements(elements = 2)
+
+        cutAtTheLastAddress(network, local)
+
+        assertEquals(expected = 1, actual = assertNotNull(local.node).elementsCount)
+    }
+
+    @Test
+    fun testAssigningAnAddressWithSpaceRestoresTheCutElements() {
+        val (network, local) = networkWithLocalElements(elements = 2)
+        cutAtTheLastAddress(network, local)
+
+        local.assign(address = UnicastAddress(0x0005u))
+
+        assertEquals(expected = 2, actual = assertNotNull(local.node).elementsCount)
+    }
 
     @Test
     fun testRenamingProvisionerRenamesItsNode() {
