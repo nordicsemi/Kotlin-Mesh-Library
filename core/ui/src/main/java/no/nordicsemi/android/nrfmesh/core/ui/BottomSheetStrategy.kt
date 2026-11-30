@@ -3,6 +3,7 @@ package no.nordicsemi.android.nrfmesh.core.ui
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,11 +38,16 @@ internal data class BottomSheetScene<T : Any>(
 
     override val content: @Composable (() -> Unit) = {
         val lifecycleOwner = rememberLifecycleOwner()
+        val sheetState = rememberModalBottomSheetState()
         ModalBottomSheet(
             onDismissRequest = onBack,
+            sheetState = sheetState,
             properties = modalBottomSheetProperties,
         ) {
-            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalBottomSheetState provides sheetState
+            ) {
                 entry.Content()
             }
         }
