@@ -285,6 +285,8 @@
     <string name="label_phone_location_disabled">Location is turned off on the phone</string>
     <string name="label_phone_location_unavailable">The phone could not get its location</string>
     <string name="label_attention_timer">Attention Timer</string>
+    <string name="label_duration">Duration</string>
+    <string name="label_divisor">Divisor</string>
     <string name="label_fast_period_divisor">Fast Period Divisor</string>
     <string name="label_attention_timer_status">Attention Timer Status</string>
     <string name="label_fast_period_divisor_status">Fast Period Divisor Status</string>
@@ -293,7 +295,7 @@
     <string name="label_test">Test</string>
     <string name="label_test_id_placeholder">Decimal (0-255)</string>
     <string name="label_company_id_placeholder">HEX (e.g. 0059)</string>
-    <string name="label_test_id">Test ID</string>
+    <string name="label_test_id">Test ID (0-255)</string>
     <string name="label_company_id_hex">Company ID</string>
         <string name="label_faults">Faults</string>
     <string name="label_most_recent_test_id">Recent Test ID</string>

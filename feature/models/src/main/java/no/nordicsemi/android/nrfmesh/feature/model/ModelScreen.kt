@@ -252,7 +252,6 @@ internal fun ModelScreen(
                     model = model,
                     messageState = messageState,
                     healthFaults = healthFaults,
-                    onReadingAll = { isBatchInProgress = it },
                     sendApplicationMessage = sendApplicationMessage
                 )
 

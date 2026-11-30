@@ -8,43 +8,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Biotech
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import no.nordicsemi.android.common.ui.view.NordicSliderDefaults
 import no.nordicsemi.android.nrfmesh.core.common.Completed
-import no.nordicsemi.android.nrfmesh.core.common.Failed
 import no.nordicsemi.android.nrfmesh.core.common.MessageState
 import no.nordicsemi.android.nrfmesh.core.data.model.HealthFaults
 import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
+import no.nordicsemi.android.nrfmesh.core.ui.MeshIconButton
+import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedButton
 import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedHexTextField
 import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedTextField
 import no.nordicsemi.android.nrfmesh.core.ui.MeshSingleLineListItem
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
+import no.nordicsemi.android.nrfmesh.feature.model.generic.ControlsCard
+import no.nordicsemi.android.nrfmesh.feature.model.generic.SliderField
 import no.nordicsemi.android.nrfmesh.feature.models.R
 import no.nordicsemi.kotlin.mesh.core.messages.MeshMessage
 import no.nordicsemi.kotlin.mesh.core.messages.health.HealthAttentionGet
@@ -67,90 +71,45 @@ import no.nordicsemi.kotlin.mesh.core.model.Model
 internal const val NORDIC_COMPANY_ID: UShort = 0x0059u
 
 /**
- * Controls of the Health Server model. Like in the iOS app, the Attention Timer, the Fast Period
- * Divisor and the faults are read when the screen is opened, one after the other. The refresh
- * button reads them again.
- *
- * @param onReadingAll Called with true while all states are being read, so that the controls of the
- *                     other sections of the screen stay disabled until the whole batch is done.
+ * Controls of the Health Server model. Like in the iOS app, nothing is read when the screen is
+ * opened. The states are read with the refresh buttons, and the faults with Get. Faults reported
+ * by the node are shown as soon as they are received, see [HealthFaults].
  */
 @Composable
 internal fun HealthServer(
     model: Model,
     messageState: MessageState,
     healthFaults: HealthFaults?,
-    onReadingAll: (Boolean) -> Unit,
     sendApplicationMessage: (Model, MeshMessage) -> Unit,
 ) {
     val hasBoundKey = model.boundApplicationKeys.isNotEmpty()
     val defaultCompanyId = remember(model) {
         companyIdText(model.parentElement?.parentNode?.companyIdentifier ?: NORDIC_COMPANY_ID)
     }
-    var attention by rememberSaveable { mutableStateOf<UByte?>(null) }
-    var period by rememberSaveable { mutableStateOf<UByte?>(null) }
-    var testId by rememberSaveable { mutableStateOf<UByte?>(null) }
+    var attention by rememberSaveable { mutableStateOf<Int?>(null) }
+    var period by rememberSaveable { mutableStateOf<Int?>(null) }
+    var testId by rememberSaveable { mutableStateOf<Int?>(null) }
     var faultCodes by rememberSaveable { mutableStateOf<List<Int>?>(null) }
     var faultsCompanyId by remember { mutableStateOf(TextFieldValue(text = defaultCompanyId)) }
-    // Index of the state being read while all states are being read, -1 otherwise.
-    var readingIndex by rememberSaveable { mutableIntStateOf(if (hasBoundKey) 0 else -1) }
-    val isReadingAll = readingIndex >= 0
-    val enabled = hasBoundKey && !isReadingAll && !messageState.isInProgress()
+    val enabled = hasBoundKey && !messageState.isInProgress()
 
     // Faults published by the node, or received while the screen was not shown.
     LaunchedEffect(key1 = healthFaults) {
         healthFaults?.let {
-            testId = it.testId
+            testId = it.testId.toInt()
             faultCodes = it.faults.map { fault -> fault.code.toInt() }
         }
     }
-    LaunchedEffect(key1 = isReadingAll) { onReadingAll(isReadingAll) }
-    DisposableEffect(key1 = Unit) { onDispose { onReadingAll(false) } }
-
-    LaunchedEffect(key1 = Unit) {
-        if (readingIndex == 0) {
-            sendApplicationMessage(
-                model,
-                healthReadMessages(parseCompanyId(faultsCompanyId.text)).first()
-            )
-        }
-    }
-
     LaunchedEffect(key1 = messageState) {
-        when (messageState) {
-            is Completed -> {
-                val response = messageState.response
-                when (response) {
-                    is HealthAttentionStatus -> attention = response.attentionTimer
-                    is HealthPeriodStatus -> period = response.fastPeriodDivisor
-                    is HealthFaultStatus -> {
-                        testId = response.testId
-                        faultCodes = response.faults.map { it.code.toInt() }
-                    }
-                    else -> {}
-                }
-                val message = messageState.message
-                val steps = healthReadMessages(parseCompanyId(faultsCompanyId.text))
-                when {
-                    // Unacknowledged sets do not get a response, so the value is read back.
-                    message is HealthAttentionSetUnacknowledged ->
-                        sendApplicationMessage(model, HealthAttentionGet())
-
-                    message is HealthPeriodSetUnacknowledged ->
-                        sendApplicationMessage(model, HealthPeriodGet())
-
-                    readingIndex in steps.indices && response != null &&
-                            response.opCode == healthResponseOpCodes[readingIndex] -> {
-                        readingIndex++
-                        if (readingIndex in steps.indices) {
-                            sendApplicationMessage(model, steps[readingIndex])
-                        } else {
-                            readingIndex = -1
-                        }
-                    }
-                }
+        val completed = messageState as? Completed ?: return@LaunchedEffect
+        when (val response = completed.response) {
+            is HealthAttentionStatus -> attention = response.attentionTimer.toInt()
+            is HealthPeriodStatus -> period = response.fastPeriodDivisor.toInt()
+            is HealthFaultStatus -> {
+                testId = response.testId.toInt()
+                faultCodes = response.faults.map { it.code.toInt() }
             }
 
-            is Failed -> readingIndex = -1
             else -> {}
         }
     }
@@ -174,25 +133,16 @@ internal fun HealthServer(
         modifier = Modifier.padding(horizontal = 16.dp),
         title = stringResource(R.string.label_attention_timer)
     )
-    ElevatedCardItem(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        imageVector = Icons.Outlined.Timer,
-        title = stringResource(R.string.label_attention_timer),
+    ControlsCard(
         body = {
             Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
-                Slider(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = attentionValue,
-                    onValueChange = { attentionValue = it },
-                    valueRange = 0f..255f,
-                    steps = 254,
+                SliderField(
+                    icon = Icons.Outlined.HourglassBottom,
+                    label = stringResource(R.string.label_duration),
+                    options = attentionOptions,
+                    selectedIndex = attentionValue.toInt(),
                     enabled = enabled,
-                    colors = NordicSliderDefaults.colors()
-                )
-                Text(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(R.string.label_seconds_value, attentionValue.toInt()),
-                    textAlign = TextAlign.End
+                    onSelected = { attentionValue = it.toFloat() }
                 )
                 AcknowledgedItem(
                     enabled = enabled,
@@ -202,38 +152,34 @@ internal fun HealthServer(
             }
         },
         actions = {
-            OutlinedButton(
+            MeshOutlinedButton(
+                text = stringResource(R.string.label_set),
+                buttonIcon = Icons.Outlined.Upload,
+                enabled = enabled,
                 onClick = {
                     sendApplicationMessage(
                         model,
                         attentionSetOf(attentionValue.toInt(), attentionAcknowledged)
                     )
-                },
-                enabled = enabled,
-                content = { Text(text = stringResource(R.string.label_set)) }
+                }
             )
         }
     )
-    SectionTitle(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        title = stringResource(R.string.label_attention_timer_status)
+    StatusTitle(
+        title = stringResource(R.string.label_attention_timer_status),
+        enabled = enabled,
+        isInProgress = inProgress && sending is HealthAttentionGet,
+        onRefresh = { sendApplicationMessage(model, HealthAttentionGet()) }
     )
     ElevatedCardItem(
         modifier = Modifier.padding(horizontal = 16.dp),
-        imageVector = Icons.Outlined.Timer,
+        imageVector = Icons.Outlined.HourglassBottom,
         title = stringResource(R.string.label_current),
         titleAction = {
             Text(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                text = attention?.let { stringResource(R.string.label_seconds_value, it.toInt()) }
+                text = attention?.let { stringResource(R.string.label_seconds_value, it) }
                     ?: unknown
-            )
-        },
-        actions = {
-            OutlinedButton(
-                onClick = { sendApplicationMessage(model, HealthAttentionGet()) },
-                enabled = enabled,
-                content = { Text(text = stringResource(R.string.label_get)) }
             )
         }
     )
@@ -243,25 +189,16 @@ internal fun HealthServer(
         modifier = Modifier.padding(horizontal = 16.dp),
         title = stringResource(R.string.label_fast_period_divisor)
     )
-    ElevatedCardItem(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        imageVector = Icons.Outlined.Speed,
-        title = stringResource(R.string.label_fast_period_divisor),
+    ControlsCard(
         body = {
             Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
-                Slider(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = periodValue,
-                    onValueChange = { periodValue = it },
-                    valueRange = 0f..15f,
-                    steps = 14,
+                SliderField(
+                    icon = Icons.Outlined.Speed,
+                    label = stringResource(R.string.label_divisor),
+                    options = periodOptions,
+                    selectedIndex = periodValue.toInt(),
                     enabled = enabled,
-                    colors = NordicSliderDefaults.colors()
-                )
-                Text(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = fastPeriodLabel(periodValue.toInt().toUByte()),
-                    textAlign = TextAlign.End
+                    onSelected = { periodValue = it.toFloat() }
                 )
                 AcknowledgedItem(
                     enabled = enabled,
@@ -271,21 +208,24 @@ internal fun HealthServer(
             }
         },
         actions = {
-            OutlinedButton(
+            MeshOutlinedButton(
+                text = stringResource(R.string.label_set),
+                buttonIcon = Icons.Outlined.Upload,
+                enabled = enabled,
                 onClick = {
                     sendApplicationMessage(
                         model,
                         periodSetOf(periodValue.toInt(), periodAcknowledged)
                     )
-                },
-                enabled = enabled,
-                content = { Text(text = stringResource(R.string.label_set)) }
+                }
             )
         }
     )
-    SectionTitle(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        title = stringResource(R.string.label_fast_period_divisor_status)
+    StatusTitle(
+        title = stringResource(R.string.label_fast_period_divisor_status),
+        enabled = enabled,
+        isInProgress = inProgress && sending is HealthPeriodGet,
+        onRefresh = { sendApplicationMessage(model, HealthPeriodGet()) }
     )
     ElevatedCardItem(
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -294,14 +234,7 @@ internal fun HealthServer(
         titleAction = {
             Text(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                text = period?.let { fastPeriodLabel(it) } ?: unknown
-            )
-        },
-        actions = {
-            OutlinedButton(
-                onClick = { sendApplicationMessage(model, HealthPeriodGet()) },
-                enabled = enabled,
-                content = { Text(text = stringResource(R.string.label_get)) }
+                text = period?.let { fastPeriodLabel(it.toUByte()) } ?: unknown
             )
         }
     )
@@ -311,14 +244,12 @@ internal fun HealthServer(
         modifier = Modifier.padding(horizontal = 16.dp),
         title = stringResource(R.string.label_health_fault_test)
     )
-    ElevatedCardItem(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        imageVector = Icons.Outlined.Science,
-        title = stringResource(R.string.label_health_fault_test),
+    ControlsCard(
         body = {
             Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
                 MeshOutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
+                    externalLeadingIcon = { FieldIcon(icon = Icons.Outlined.Tag) },
                     label = { Text(text = stringResource(R.string.label_test_id)) },
                     placeholder = { Text(text = stringResource(R.string.label_test_id_placeholder)) },
                     value = testIdText,
@@ -329,6 +260,7 @@ internal fun HealthServer(
                 )
                 MeshOutlinedHexTextField(
                     modifier = Modifier.fillMaxWidth(),
+                    externalLeadingIcon = { FieldIcon(icon = Icons.Outlined.Business) },
                     label = { Text(text = stringResource(R.string.label_company_id_hex)) },
                     placeholder = { Text(text = stringResource(R.string.label_company_id_placeholder)) },
                     value = testCompanyId,
@@ -344,7 +276,10 @@ internal fun HealthServer(
             }
         },
         actions = {
-            OutlinedButton(
+            MeshOutlinedButton(
+                text = stringResource(R.string.label_test),
+                buttonIcon = Icons.Outlined.Biotech,
+                enabled = enabled && parsedTestId != null && parsedTestCompanyId != null,
                 onClick = {
                     if (parsedTestId != null && parsedTestCompanyId != null) {
                         sendApplicationMessage(
@@ -352,26 +287,40 @@ internal fun HealthServer(
                             faultTestOf(parsedTestId, parsedTestCompanyId, testAcknowledged)
                         )
                     }
-                },
-                enabled = enabled && parsedTestId != null && parsedTestCompanyId != null,
-                content = { Text(text = stringResource(R.string.label_test)) }
+                }
             )
         }
     )
 
     // Fault Status
-    SectionTitle(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        title = stringResource(R.string.label_fault_status)
+    StatusTitle(
+        title = stringResource(R.string.label_fault_status),
+        enabled = enabled && parsedFaultsCompanyId != null,
+        isInProgress = inProgress && sending is HealthFaultGet,
+        onRefresh = {
+            parsedFaultsCompanyId?.let {
+                sendApplicationMessage(model, HealthFaultGet(companyIdentifier = it))
+            }
+        },
+        actions = {
+            MeshIconButton(
+                onClick = {
+                    parsedFaultsCompanyId?.let {
+                        sendApplicationMessage(model, HealthFaultClear(companyIdentifier = it))
+                    }
+                },
+                buttonIcon = Icons.Outlined.Delete,
+                enabled = enabled && parsedFaultsCompanyId != null,
+                isOnClickActionInProgress = inProgress && sending is HealthFaultClear,
+            )
+        }
     )
-    ElevatedCardItem(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        imageVector = Icons.Outlined.BugReport,
-        title = stringResource(R.string.label_faults),
+    ControlsCard(
         body = {
             Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
                 MeshOutlinedHexTextField(
                     modifier = Modifier.fillMaxWidth(),
+                    externalLeadingIcon = { FieldIcon(icon = Icons.Outlined.Business) },
                     label = { Text(text = stringResource(R.string.label_company_id_hex)) },
                     placeholder = { Text(text = stringResource(R.string.label_company_id_placeholder)) },
                     value = faultsCompanyId,
@@ -379,34 +328,13 @@ internal fun HealthServer(
                     enabled = enabled,
                     isError = parsedFaultsCompanyId == null && faultsCompanyId.text.isNotEmpty()
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = stringResource(R.string.label_most_recent_test_id))
-                    Text(text = testId?.toString() ?: unknown)
-                }
+                MeshSingleLineListItem(
+                    modifier = Modifier.fillMaxSize(),
+                    imageVector = Icons.Outlined.Biotech,
+                    title = stringResource(R.string.label_most_recent_test_id),
+                    trailingComposable = { Text(text = testId?.toString() ?: unknown) }
+                )
             }
-        },
-        actions = {
-            OutlinedButton(
-                onClick = {
-                    parsedFaultsCompanyId?.let {
-                        sendApplicationMessage(model, HealthFaultClear(companyIdentifier = it))
-                    }
-                },
-                enabled = enabled && parsedFaultsCompanyId != null,
-                content = { Text(text = stringResource(R.string.label_clear_faults)) }
-            )
-            OutlinedButton(
-                onClick = {
-                    parsedFaultsCompanyId?.let {
-                        sendApplicationMessage(model, HealthFaultGet(companyIdentifier = it))
-                    }
-                },
-                enabled = enabled && parsedFaultsCompanyId != null,
-                content = { Text(text = stringResource(R.string.label_get)) }
-            )
         }
     )
     faultCodes.orEmpty().map { HealthFault.from(it.toUByte()) }.forEach { fault ->
@@ -422,6 +350,49 @@ internal fun HealthServer(
 
                 else -> fault.label()
             }
+        )
+    }
+}
+
+/** The icon shown in front of a field, as in the location fields. */
+@Composable
+private fun FieldIcon(icon: ImageVector) {
+    Icon(
+        modifier = Modifier.padding(end = 16.dp),
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary
+    )
+}
+
+/** A section title with a refresh button that reads the state shown in the section. */
+@Composable
+private fun StatusTitle(
+    title: String,
+    enabled: Boolean,
+    isInProgress: Boolean,
+    onRefresh: () -> Unit,
+    actions: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionTitle(
+            modifier = Modifier
+                .weight(weight = 1f)
+                .padding(horizontal = 16.dp),
+            title = title
+        )
+        actions()
+        MeshIconButton(
+            onClick = onRefresh,
+            buttonIcon = Icons.Outlined.Autorenew,
+            enabled = enabled,
+            isOnClickActionInProgress = isInProgress,
         )
     }
 }
@@ -446,22 +417,11 @@ private fun AcknowledgedItem(
     )
 }
 
-/** Response op codes of the messages returned by [healthReadMessages], in the same order. */
-internal val healthResponseOpCodes = listOf(
-    HealthAttentionStatus.opCode,
-    HealthPeriodStatus.opCode,
-    HealthFaultStatus.opCode
-)
+/** The values of the Attention Timer slider, in seconds. */
+private val attentionOptions = (0..255).map { "$it sec" }
 
-/**
- * The messages sent one after the other when the states of the Health Server are read. The faults
- * are read only when a valid [companyId] is given.
- */
-internal fun healthReadMessages(companyId: UShort?): List<MeshMessage> = listOfNotNull(
-    HealthAttentionGet(),
-    HealthPeriodGet(),
-    companyId?.let { HealthFaultGet(companyIdentifier = it) }
-)
+/** The values of the Fast Period Divisor slider, shown as the power of two they stand for. */
+private val periodOptions = (0..15).map { fastPeriodLabel(it.toUByte()) }
 
 /** Creates the message used to set the Attention Timer. */
 internal fun attentionSetOf(seconds: Int, acknowledged: Boolean): MeshMessage {
@@ -492,7 +452,8 @@ internal fun faultTestOf(testId: UByte, companyId: UShort, acknowledged: Boolean
     }
 
 /** The Fast Period Divisor shown as the power of two it stands for. */
-internal fun fastPeriodLabel(divisor: UByte): String = (1 shl divisor.toInt().coerceAtMost(15)).toString()
+internal fun fastPeriodLabel(divisor: UByte): String =
+    (1 shl divisor.toInt().coerceAtMost(15)).toString()
 
 /** Parses a 16 bit hexadecimal company identifier, e.g. 0059. */
 internal fun parseCompanyId(text: String): UShort? = text.trim()

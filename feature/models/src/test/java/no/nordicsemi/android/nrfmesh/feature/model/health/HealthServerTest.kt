@@ -56,21 +56,6 @@ class HealthServerTest {
     }
 
     @Test
-    fun testReadMessagesAreInTheOrderOfTheirResponses() {
-        val messages = healthReadMessages(companyId = 0x0059u)
-        assertEquals(3, messages.size)
-        assertIs<HealthAttentionGet>(messages[0])
-        assertIs<HealthPeriodGet>(messages[1])
-        assertEquals(0x0059u.toUShort(), assertIs<HealthFaultGet>(messages[2]).companyIdentifier)
-        assertEquals(healthResponseOpCodes.size, messages.size)
-    }
-
-    @Test
-    fun testFaultsAreNotReadWithoutACompanyId() {
-        assertEquals(2, healthReadMessages(companyId = null).size)
-    }
-
-    @Test
     fun testFastPeriodIsAPowerOfTwo() {
         assertEquals("1", fastPeriodLabel(0u))
         assertEquals("16", fastPeriodLabel(4u))
