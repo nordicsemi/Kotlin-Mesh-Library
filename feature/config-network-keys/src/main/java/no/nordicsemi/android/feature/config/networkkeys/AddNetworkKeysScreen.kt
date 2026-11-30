@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import no.nordicsemi.android.nrfmesh.core.common.MessageState
 import no.nordicsemi.android.nrfmesh.core.common.Utils.describe
 import no.nordicsemi.android.nrfmesh.core.ui.MeshMessageStatusDialog
 import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
+import no.nordicsemi.android.nrfmesh.core.ui.bottomSheetVisibleHeight
 import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedButton
 import no.nordicsemi.android.nrfmesh.core.ui.Row
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
@@ -65,7 +67,15 @@ fun AddNetworkKeysScreen(
         }
         when (keys.isEmpty()) {
             true -> MeshNoItemsAvailable(
-                modifier = Modifier.fillMaxSize(),
+                // The content of the sheet is as tall as the expanded sheet, so it is centered in
+                // the visible part while the sheet is partially expanded.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        bottomSheetVisibleHeight()
+                            ?.let { Modifier.height(height = it) }
+                            ?: Modifier.weight(weight = 1f)
+                    ),
                 imageVector = Icons.Outlined.VpnKey,
                 title = stringResource(R.string.label_no_keys_available),
                 rationale = stringResource(R.string.label_no_keys_available_rationale),
