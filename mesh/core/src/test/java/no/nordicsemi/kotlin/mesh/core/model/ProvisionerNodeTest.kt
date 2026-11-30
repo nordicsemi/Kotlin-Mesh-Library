@@ -20,6 +20,28 @@ class ProvisionerNodeTest {
     )
 
     @Test
+    fun testRenamingProvisionerRenamesItsNode() {
+        val network = network()
+        val provisioner = provisioner("Local", UnicastRange(0x0001, 0x0FFF))
+        network.add(provisioner = provisioner, address = UnicastAddress(0x0001u))
+
+        provisioner.name = "Renamed"
+
+        assertEquals(expected = "Renamed", actual = assertNotNull(provisioner.node).name)
+    }
+
+    @Test
+    fun testRenamingNodeOfProvisionerRenamesTheProvisioner() {
+        val network = network()
+        val provisioner = provisioner("Local", UnicastRange(0x0001, 0x0FFF))
+        network.add(provisioner = provisioner, address = UnicastAddress(0x0001u))
+
+        assertNotNull(provisioner.node).name = "Renamed"
+
+        assertEquals(expected = "Renamed", actual = provisioner.name)
+    }
+
+    @Test
     fun testPrimaryElementIsCreatedOnEveryAccess() {
         assertNotSame(Element.primaryElement, Element.primaryElement)
     }

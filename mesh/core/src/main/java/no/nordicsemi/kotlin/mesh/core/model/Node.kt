@@ -113,6 +113,8 @@ data class Node internal constructor(
             require(value = value.isNotBlank()) { "Name cannot be empty!" }
             MeshNetwork.onChange(oldValue = _name, newValue = value) {
                 _name = value
+                // The provisioner of the node shares its name.
+                network?._provisioners?.find { it.uuid == uuid }?.name = value
                 network?.updateTimestamp()
             }
         }
