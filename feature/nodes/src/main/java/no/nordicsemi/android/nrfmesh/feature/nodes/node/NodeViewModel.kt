@@ -39,12 +39,13 @@ import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.NetworkKey
 import no.nordicsemi.kotlin.mesh.core.model.Node
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 @HiltViewModel(assistedFactory = NodeViewModel.Factory::class)
 internal class NodeViewModel @AssistedInject internal constructor(
     private val repository: CoreDataRepository,
-    @param:IoDispatcher ioDispatcher: CoroutineDispatcher,
+    @IoDispatcher ioDispatcher: CoroutineDispatcher,
     @Assisted uuid: String,
 ) : ViewModel() {
     // The configuration is executed in its own scope, so that it does not run on the main thread.
@@ -71,6 +72,12 @@ internal class NodeViewModel @AssistedInject internal constructor(
     }
 
     private fun observeNetworkChanges() {
+        // The network events are not replayed, so the node is set here to be available when the
+        // proxy is already connected, as is the case when the screen is opened.
+        repository.meshNetwork?.let { network ->
+            meshNetwork = network
+            network.node(uuid = nodeUuid)?.let { selectedNode = it }
+        }
         repository.networkEvents
             .mapNotNull { repository.meshNetwork }
             .onEach {
@@ -107,37 +114,58 @@ internal class NodeViewModel @AssistedInject internal constructor(
     }
 
     /**
-     * Requests the composition data for the selected node when the network is connected.
+     * Requests the composition data and the default TTL of the selected node, if they are missing,
+     * as iOS does.
+     *
+     * The messages to the local node do not need a proxy connection, so they are sent right away.
+     * For any other node the proxy has to be connected.
      */
     private fun executeTasks() {
-        repository.proxyConnectionStateFlow
-            .onEach {
-                if (it.connectionState is NetworkConnectionState.Connected) {
-                    // Add a small delay to ensure proxy filter is set up before sending the message.
-                    if (!selectedNode.isCompositionDataReceived) {
-                        messenger.run {
-                            if (configurationJob?.isActive != true) {
-                                configurationJob = configurationScope.launch {
-                                    delay(timeMillis = 1000)
-                                    // Execute the previously enqueued tasks
-                                    execute()
-                                    // Enqueue reconfiguration tasks in the node view model
-                                    repository.nodeToReconfigure?.let { originalNode ->
-                                        enqueueReconfiguration(
-                                            messenger = messenger,
-                                            originalNode = originalNode,
-                                            meshNetwork = meshNetwork,
-                                            target = selectedNode
-                                        )
-                                        execute()
-                                    }
-                                }
-                            }
-                        }
-                    }
+        if (::selectedNode.isInitialized && selectedNode.isLocalProvisioner) {
+            discover()
+        } else {
+            repository.proxyConnectionStateFlow
+                .onEach {
+                    if (it.connectionState is NetworkConnectionState.Connected) discover()
                 }
+                .launchIn(scope = configurationScope)
+        }
+    }
+
+    /**
+     * Enqueues the tasks to read the missing composition data and default TTL of the selected node
+     * and executes them along with the previously enqueued tasks.
+     */
+    private fun discover() {
+        if (!::selectedNode.isInitialized) return
+        val node = selectedNode
+        // Config messages can only be sent if the device key is known.
+        if (node.deviceKey == null) return
+        val tasks = discoveryTasks(node = node)
+        if (tasks.isEmpty()) return
+        if (configurationJob?.isActive == true) return
+        configurationJob = configurationScope.launch {
+            // A node that was not provisioned by this app, e.g. the node of another provisioner
+            // that was added via settings, has no enqueued tasks, so the missing data is requested
+            // here. The tasks are shown in the configuration tasks sheet.
+            if (uiState.value.tasks.isEmpty()) tasks.forEach { messenger.enqueueTask(task = it) }
+            // Add a small delay to ensure proxy filter is set up before sending the message.
+            // The delay is placed here so that the UI gets populated before sending. The local
+            // node does not use the proxy, so there is nothing to wait for.
+            if (!node.isLocalProvisioner) delay(duration = 1.seconds)
+            // Execute the enqueued tasks
+            messenger.execute()
+            // Enqueue reconfiguration tasks in the node view model
+            repository.nodeToReconfigure?.let { originalNode ->
+                enqueueReconfiguration(
+                    messenger = messenger,
+                    originalNode = originalNode,
+                    meshNetwork = meshNetwork,
+                    target = node
+                )
+                messenger.execute()
             }
-            .launchIn(scope = configurationScope)
+        }
     }
 
     internal fun onReconfigCompletePressed() {

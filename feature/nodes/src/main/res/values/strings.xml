@@ -7,6 +7,7 @@
     <string name="label_application_keys">Application Keys</string>
     <string name="title_keys">Keys</string>
     <string name="title_elements">Elements</string>
+    <string name="label_composition_data_not_received">Composition Data not received</string>
     <string name="title_time_to_live">Time to Live (TTL)</string>
     <string name="label_default_time_to_live">Default TTL</string>
     <string name="title_proxy_state">Proxy State</string>

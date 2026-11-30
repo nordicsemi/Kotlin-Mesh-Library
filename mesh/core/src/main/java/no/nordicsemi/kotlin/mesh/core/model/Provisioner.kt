@@ -57,6 +57,8 @@ data class Provisioner internal constructor(
             require(value = value.isNotBlank()) { "Name cannot be empty!" }
             MeshNetwork.onChange(oldValue = _name, newValue = value) {
                 _name = value
+                // The node of the provisioner shares its name.
+                node?.name = value
                 network?.updateTimestamp()
             }
         }
@@ -491,6 +493,12 @@ data class Provisioner internal constructor(
             when (isNewNode) {
                 true -> network.add(node = node)
                 else -> node._primaryUnicastAddress = address
+            }
+            // Reassign the local elements of the local provisioner. This re-initiates them with
+            // the new address, cutting those that no longer fit and restoring the ones that were
+            // cut before and fit now.
+            if (network.localProvisioner?.uuid == uuid) {
+                network._localElements = network._localElements
             }
             network.updateTimestamp()
         }
