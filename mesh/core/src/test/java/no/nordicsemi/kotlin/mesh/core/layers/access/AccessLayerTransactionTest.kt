@@ -7,6 +7,10 @@ import no.nordicsemi.kotlin.mesh.core.SecurePropertiesStorage
 import no.nordicsemi.kotlin.mesh.core.messages.MeshMessage
 import no.nordicsemi.kotlin.mesh.core.messages.TransactionMessage
 import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericDeltaSet
+import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericLevelSet
+import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericLevelSetUnacknowledged
+import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericMoveSet
+import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericMoveSetUnacknowledged
 import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericOnOffSetUnacknowledged
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.Element
@@ -71,6 +75,23 @@ class AccessLayerTransactionTest {
 
     private fun delta() = GenericDeltaSet(tid = null, delta = 1)
     private fun onOff() = GenericOnOffSetUnacknowledged(tid = null, on = true)
+
+    @Test
+    fun `successive level and move messages start a new transaction like iOS`() {
+        listOf<() -> TransactionMessage>(
+            { GenericLevelSet(tid = null, level = 1) },
+            { GenericLevelSetUnacknowledged(tid = null, level = 1) },
+            { GenericMoveSet(tid = null, deltaLevel = 1) },
+            { GenericMoveSetUnacknowledged(tid = null, deltaLevel = 1) },
+        ).forEach { create ->
+            val first = create()
+            val second = create()
+            send(first as MeshMessage)
+            clock.advance(1.seconds)
+            send(second as MeshMessage)
+            assertNotEquals(first.tid, second.tid)
+        }
+    }
 
     @Test
     fun `messages continuing a transaction share the tid`() {
