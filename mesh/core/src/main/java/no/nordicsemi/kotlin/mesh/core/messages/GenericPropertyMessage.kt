@@ -23,6 +23,8 @@ interface GenericPropertyMessage : MeshMessage {
  * Access and Generic Manufacturer Access states.
  *
  * @property value The raw value of the access rights.
+ *
+ * @hideEnumEntryPages
  */
 enum class GenericPropertyAccess(val value: UByte) {
 

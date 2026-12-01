@@ -10,6 +10,8 @@ interface SceneMessageInitializer : BaseMeshMessageInitializer, HasOpCode
  * Status messages.
  *
  * @property value Raw value of the status code.
+ *
+ * @hideEnumEntryPages
  */
 enum class SceneMessageStatus(val value: UByte) {
     SUCCESS(value = 0x00u),

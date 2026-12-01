@@ -6,6 +6,8 @@ package no.nordicsemi.kotlin.mesh.logger
  * The log category indicates the component that created the log entry.
  *
  * @property category Category name.
+ *
+ * @hideEnumEntryPages
  */
 enum class LogCategory(val category: String) {
     /**

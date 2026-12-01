@@ -2,17 +2,14 @@
 
 package no.nordicsemi.kotlin.mesh.core.messages
 
-import no.nordicsemi.kotlin.data.toByteArray
-import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.INVALID
-import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.UNKNOWN
 import no.nordicsemi.kotlin.data.ByteOrder
+import no.nordicsemi.kotlin.data.toByteArray
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.DurationUnit
 import kotlin.time.Instant
 
 /**
@@ -114,7 +111,11 @@ sealed class TimeExponential {
     }
 }
 
-/** The state of a door or a window. */
+/**
+ * The state of a door or a window.
+ *
+ * @hideEnumEntryPages
+ */
 enum class DoorWindowState(val raw: UByte) {
     OPEN(0u),
     CLOSED(1u),
@@ -127,7 +128,11 @@ enum class DoorWindowState(val raw: UByte) {
     }
 }
 
-/** The state of a button. */
+/**
+ * The state of a button.
+ *
+ * @hideEnumEntryPages
+ */
 enum class ButtonStatus {
     NOT_ACTUATED,
     PRESSED,

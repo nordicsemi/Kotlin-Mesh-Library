@@ -9,6 +9,7 @@ import kotlin.experimental.and
  * based on the MTU size of the bearer.
  *
  * @property rawValue Raw value of the SAR type.
+ * @hideEnumEntryPages
  */
 private enum class SAR(private val rawValue: UByte) {
     COMPLETE_MESSAGE(rawValue = 0b00u),

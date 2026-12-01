@@ -4,6 +4,8 @@ interface BLOBMessageInitializer : BaseMeshMessageInitializer, HasOpCode
 
 /**
  * Status codes used by the BLOB Transfer Server and the BLOB Transfer Client models.
+ *
+ * @hideEnumEntryPages
  */
 enum class BLOBTransferMessageStatus(val value: UByte) {
     /**
@@ -102,6 +104,7 @@ enum class TransferMode(val value: UByte) {
 
     /**
      * Push BLOB Transfer mode.
+     *
      * The client controls the flow of data and actively transmits all chunks within a block to
      * the receiving server(s) using unicast or multicast address.
      */

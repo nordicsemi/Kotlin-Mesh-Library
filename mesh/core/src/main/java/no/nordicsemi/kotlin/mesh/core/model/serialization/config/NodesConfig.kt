@@ -3,7 +3,6 @@
 package no.nordicsemi.kotlin.mesh.core.model.serialization.config
 
 import no.nordicsemi.kotlin.mesh.core.model.Node
-import no.nordicsemi.kotlin.mesh.core.model.serialization.config.DeviceKeyConfig.EXCLUDE_KEY
 import no.nordicsemi.kotlin.mesh.core.model.serialization.config.DeviceKeyConfig.INCLUDE_KEY
 
 /**
