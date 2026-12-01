@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from("no.nordicsemi.gradle:version-catalog:3.3.1-1")
+            from("no.nordicsemi.gradle:version-catalog:3.4")
         }
         create("nordic") {
             from(files("gradle/nordic.versions.toml"))
