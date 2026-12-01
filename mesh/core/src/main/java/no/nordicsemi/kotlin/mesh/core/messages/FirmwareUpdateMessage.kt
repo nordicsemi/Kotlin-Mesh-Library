@@ -163,6 +163,8 @@ data class FirmwareInformation(
  *
  * @property value            The status value.
  * @property debugDescription A human-readable description of the status code.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareUpdateMessageStatus(val value: UByte) {
     /**
@@ -233,6 +235,8 @@ enum class FirmwareUpdateMessageStatus(val value: UByte) {
  *
  * @property value            The status value.
  * @property debugDescription A human-readable description of the status code.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareDistributionMessageStatus(val value: UByte) {
 
@@ -341,6 +345,8 @@ enum class FirmwareDistributionMessageStatus(val value: UByte) {
 /**
  * The Update Phase state identifies the firmware update phase of the
  * Firmware Update Server.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareUpdatePhase(val value: UByte) {
 
@@ -416,6 +422,8 @@ enum class FirmwareUpdatePhase(val value: UByte) {
  *
  * The value of the Retrieved Update Phase field is either the retrieved value of the Update Phase
  * state or a value set by the client.
+ *
+ * @hideEnumEntryPages
  */
 enum class RetrievedUpdatePhase(internal val value: UByte) {
     IDLE(0x0u),
@@ -460,6 +468,8 @@ enum class RetrievedUpdatePhase(internal val value: UByte) {
 /**
  * The Distribution Phase state indicates the phase of a firmware image distribution
  * being performed by the Firmware Distribution Server.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareDistributionPhase(internal val value: UByte) {
     IDLE(0x00u),
@@ -523,6 +533,8 @@ enum class FirmwareDistributionPhase(internal val value: UByte) {
 /**
  * The Firmware Update Additional Information state identifies the Node state after successful
  * application of a verified firmware image.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareUpdateAdditionalInformation(internal val value: UByte) {
     /**
@@ -569,6 +581,8 @@ enum class FirmwareUpdateAdditionalInformation(internal val value: UByte) {
 
 /**
  * The Update Policy state indicates when to apply a new firmware image.
+ *
+ * @hideEnumEntryPages
  */
 enum class FirmwareUpdatePolicy(internal val value: UByte) {
     /**

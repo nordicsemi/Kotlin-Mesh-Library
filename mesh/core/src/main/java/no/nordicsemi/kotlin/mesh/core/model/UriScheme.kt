@@ -10,6 +10,8 @@ package no.nordicsemi.kotlin.mesh.core.model
  *
  *  @property rawValue         Raw value of the enum.
  *  @property debugDescription A debug description of the enum.
+ *
+ *  @hideEnumEntryPages
  */
 @Suppress("SpellCheckingInspection")
 enum class UriScheme(internal val rawValue: UByte) {

@@ -5,6 +5,8 @@ package no.nordicsemi.kotlin.mesh.core.messages.generic
  * bound states when the element is powered up.
  *
  * @property value Raw value of the state.
+ *
+ * @hideEnumEntryPages
  */
 enum class OnPowerUp(val value: UByte) {
     /** Bound states are set to their off values (e.g. Generic OnOff = Off). */

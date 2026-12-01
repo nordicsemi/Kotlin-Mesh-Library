@@ -9,7 +9,11 @@ import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Comp
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.ZERO
 import kotlin.time.Duration.Companion.seconds
 
-/** The kind of value a [PropertyField] accepts. */
+/**
+ * The kind of value a [PropertyField] accepts.
+ *
+ * @hideEnumEntryPages
+ */
 enum class PropertyFieldType {
     /** A number which may have a fraction, such as `100.5`. */
     DECIMAL,

@@ -2,11 +2,11 @@
 
 package no.nordicsemi.kotlin.mesh.core.messages
 
+import no.nordicsemi.kotlin.data.ByteOrder
 import no.nordicsemi.kotlin.data.IntFormat
 import no.nordicsemi.kotlin.data.getShort
 import no.nordicsemi.kotlin.data.getUInt
 import no.nordicsemi.kotlin.data.getUShort
-import no.nordicsemi.kotlin.data.ByteOrder
 import kotlin.time.Instant
 
 /**
@@ -22,6 +22,7 @@ import kotlin.time.Instant
  * @property id          The 16-bit Property ID assigned by Bluetooth SIG.
  * @property valueLength Length of the characteristic value in octets, or `null` when the
  *                       characteristic is not supported by this library.
+ * @hideEnumEntryPages
  */
 enum class DeviceProperty(val id: UShort, val valueLength: Int?, val propertyName: String) {
     AVERAGE_AMBIENT_TEMPERATURE_IN_A_PERIOD_OF_DAY(

@@ -10,6 +10,8 @@ interface GenericMessageInitializer : BaseMeshMessageInitializer, HasOpCode
  * Lightness Range Status message.
  *
  * @property value Raw value of the status code.
+ *
+ * @hideEnumEntryPages
  */
 enum class RangeMessageStatus(val value: UByte) {
     SUCCESS(value = 0x00u),

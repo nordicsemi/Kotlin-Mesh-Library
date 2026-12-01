@@ -111,6 +111,8 @@ interface AcknowledgedConfigMessage : ConfigMessage, AcknowledgedMeshMessage
  * Status of a Config operation.
  *
  * @property value The status value.
+ *
+ * @hideEnumEntryPages
  */
 enum class ConfigMessageStatus(val value: UByte) {
 

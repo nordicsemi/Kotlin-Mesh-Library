@@ -4,7 +4,11 @@ import no.nordicsemi.kotlin.mesh.core.messages.ApplicationResponse
 import no.nordicsemi.kotlin.mesh.core.messages.GenericMessageInitializer
 import no.nordicsemi.kotlin.mesh.core.messages.UnacknowledgedApplicationMessage
 
-/** Presence of the battery. */
+/**
+ * Presence of the battery.
+ *
+ * @hideEnumEntryPages
+ */
 enum class BatteryPresence(val value: Int) {
     NOT_PRESENT(0b00),
     REMOVABLE(0b01),
@@ -12,12 +16,20 @@ enum class BatteryPresence(val value: Int) {
     UNKNOWN(0b11);
 
     companion object {
-        /** Returns the [BatteryPresence] for the lowest 2 bits of the given value. */
+        /**
+         * Returns the [BatteryPresence] for the lowest 2 bits of the given value.
+         *
+         * @param value The value to extract the lowest 2 bits from.
+         */
         fun from(value: Int) = entries.first { it.value == value and 0x03 }
     }
 }
 
-/** Charge level indicator of the battery. */
+/**
+ * Charge level indicator of the battery.
+ *
+ * @hideEnumEntryPages
+ */
 enum class BatteryIndicator(val value: Int) {
     CRITICALLY_LOW(0b00),
     LOW(0b01),
@@ -25,12 +37,20 @@ enum class BatteryIndicator(val value: Int) {
     UNKNOWN(0b11);
 
     companion object {
-        /** Returns the [BatteryIndicator] for the lowest 2 bits of the given value. */
+        /**
+         * Returns the [BatteryIndicator] for the lowest 2 bits of the given value.
+         *
+         * @param value The value to extract the lowest 2 bits from.
+         */
         fun from(value: Int) = entries.first { it.value == value and 0x03 }
     }
 }
 
-/** Charging state of the battery. */
+/**
+ * Charging state of the battery.
+ *
+ * @hideEnumEntryPages
+ */
 enum class BatteryChargingState(val value: Int) {
     NOT_CHARGEABLE(0b00),
     NOT_CHARGING(0b01),
@@ -38,12 +58,20 @@ enum class BatteryChargingState(val value: Int) {
     UNKNOWN(0b11);
 
     companion object {
-        /** Returns the [BatteryChargingState] for the lowest 2 bits of the given value. */
+        /**
+         * Returns the [BatteryChargingState] for the lowest 2 bits of the given value.
+         *
+         * @param value The value to extract the lowest 2 bits from.
+         */
         fun from(value: Int) = entries.first { it.value == value and 0x03 }
     }
 }
 
-/** Serviceability of the battery. */
+/**
+ * Serviceability of the battery.
+ *
+ * @hideEnumEntryPages
+ */
 enum class BatteryServiceability(val value: Int) {
     RESERVED(0b00),
     SERVICE_NOT_REQUIRED(0b01),
@@ -51,7 +79,11 @@ enum class BatteryServiceability(val value: Int) {
     UNKNOWN(0b11);
 
     companion object {
-        /** Returns the [BatteryServiceability] for the lowest 2 bits of the given value. */
+        /**
+         * Returns the [BatteryServiceability] for the lowest 2 bits of the given value.
+         *
+         * @param value The value to extract the lowest 2 bits from.
+         */
         fun from(value: Int) = entries.first { it.value == value and 0x03 }
     }
 }

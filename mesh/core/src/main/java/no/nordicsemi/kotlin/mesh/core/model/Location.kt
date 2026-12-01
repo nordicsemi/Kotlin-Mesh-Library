@@ -7,6 +7,8 @@ package no.nordicsemi.kotlin.mesh.core.model
  * Refer: https://www.bluetooth.com/specifications/assigned-numbers/gatt-namespace-descriptors
  *
  * @property value 16-bit unsigned location value.
+ *
+ * @hideEnumEntryPages
  */
 enum class Location(val value: UShort) {
     AUXILIARY(0x0108u),

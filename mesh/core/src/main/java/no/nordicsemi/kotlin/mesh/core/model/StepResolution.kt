@@ -8,6 +8,8 @@ import kotlin.time.toDuration
  * Mesh implementation of step resolution is a 2-bit field that enumerates the number of steps.
  *
  * @param value Step resolution.
+ *
+ * @hideEnumEntryPages
  */
 enum class StepResolution(val value: UByte) {
     HUNDREDS_OF_MILLISECONDS(0b00u),

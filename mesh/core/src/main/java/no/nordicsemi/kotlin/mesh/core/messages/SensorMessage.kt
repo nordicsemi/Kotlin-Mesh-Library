@@ -34,6 +34,8 @@ interface SensorPropertyMessage : MeshMessage {
  * Enumeration of sensor sampling functions.
  *
  * @property value The raw value of the sampling function.
+ *
+ * @hideEnumEntryPages
  */
 enum class SensorSamplingFunction(val value: UByte) {
 

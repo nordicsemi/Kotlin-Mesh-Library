@@ -5,6 +5,8 @@ package no.nordicsemi.kotlin.mesh.provisioning
 
 /**
  * Set of errors which may be reported by an unprovisioned device during provisioning process.
+ *
+ * @hideEnumEntryPages
  */
 enum class RemoteProvisioningError(val errorCode: Int) {
 
@@ -15,7 +17,7 @@ enum class RemoteProvisioningError(val errorCode: Int) {
 
     /**
      * The arguments of the protocol PDUs are outside expected values or the length of the PDU is
-     * different than expected.
+     * different from expected.
      */
     INVALID_FORMAT(errorCode = 2),
 

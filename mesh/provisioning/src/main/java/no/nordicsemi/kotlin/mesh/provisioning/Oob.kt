@@ -276,7 +276,12 @@ sealed class InputOobActions(val rawValue: UShort) {
     }
 }
 
-enum class OutputAction constructor(val rawValue: UByte) {
+/**
+ * Types of output action that can be used for Authentication
+ *
+ * @hideEnumEntryPages
+ */
+enum class OutputAction(val rawValue: UByte) {
     BLINK(0u),
     BEEP(1u),
     VIBRATE(2u),
@@ -308,6 +313,11 @@ enum class OutputAction constructor(val rawValue: UByte) {
     }
 }
 
+/**
+ * Types of input actions that can be used for Authentication
+ *
+ * @hideEnumEntryPages
+ */
 enum class InputAction(val rawValue: UByte) {
     PUSH(0u),
     TWIST(1u),

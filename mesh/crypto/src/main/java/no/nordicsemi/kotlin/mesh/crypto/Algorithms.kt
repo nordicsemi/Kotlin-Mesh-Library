@@ -7,6 +7,8 @@ package no.nordicsemi.kotlin.mesh.crypto
  *
  * @property length        Length of the algorithm.
  * @property value         Value of the algorithm.
+ *
+ * @hideEnumEntryPages
  */
 enum class Algorithm {
 

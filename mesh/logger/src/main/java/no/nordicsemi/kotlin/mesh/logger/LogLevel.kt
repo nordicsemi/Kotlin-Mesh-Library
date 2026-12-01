@@ -6,8 +6,10 @@ package no.nordicsemi.kotlin.mesh.logger
 /**
  * Log level, which allows filtering logs by importance.
  *
- * @property level     Log leve.
+ * @property level     Log level.
  * @property levelName Shortened abbreviation of the log level.
+ *
+ * @hideEnumEntryPages
  */
 enum class LogLevel(val level: Int) {
     /**

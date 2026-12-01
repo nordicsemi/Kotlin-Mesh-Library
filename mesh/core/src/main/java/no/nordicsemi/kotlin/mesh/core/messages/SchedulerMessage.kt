@@ -12,6 +12,8 @@ interface SchedulerMessageInitializer : BaseMeshMessageInitializer, HasOpCode
  * Months of the year, as bits of the Scheduler Month field.
  *
  * @property mask Bit mask of the month.
+ *
+ * @hideEnumEntryPages
  */
 enum class Month(val mask: UShort) {
     JANUARY(0x0001u),
@@ -32,6 +34,8 @@ enum class Month(val mask: UShort) {
  * Days of the week, as bits of the Scheduler Day of Week field.
  *
  * @property mask Bit mask of the day.
+ *
+ * @hideEnumEntryPages
  */
 enum class WeekDay(val mask: UByte) {
     MONDAY(0x01u),
@@ -47,6 +51,8 @@ enum class WeekDay(val mask: UByte) {
  * Action to be executed by a Scheduler at the scheduled time.
  *
  * @property value Raw 4-bit value of the action.
+ *
+ * @hideEnumEntryPages
  */
 enum class SchedulerAction(val value: UByte) {
     TURN_OFF(0x00u),

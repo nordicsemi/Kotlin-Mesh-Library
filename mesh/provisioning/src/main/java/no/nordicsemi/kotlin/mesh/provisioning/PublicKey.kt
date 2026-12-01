@@ -44,6 +44,8 @@ sealed class PublicKey {
  *
  * @property value               Value of a given public key method.
  * @property debugDescription    Debug description of a given public key method.
+ *
+ * @hideEnumEntryPages
  */
 enum class PublicKeyMethod {
     /**

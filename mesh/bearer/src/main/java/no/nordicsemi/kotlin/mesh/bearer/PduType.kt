@@ -16,6 +16,7 @@ import kotlin.experimental.and
  *
  * @property value    PDU type value.
  * @property nonceId  The Nonce ID used for the PDU type.
+ * @hideEnumEntryPages
  */
 enum class PduType(val value: UByte) {
     NETWORK_PDU(0x00u),

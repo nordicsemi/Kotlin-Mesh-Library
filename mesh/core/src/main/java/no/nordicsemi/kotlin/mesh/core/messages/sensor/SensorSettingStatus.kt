@@ -44,6 +44,8 @@ class SensorSettingStatus(
      * written.
      *
      * @property value The raw value of the access rights.
+     *
+     * @hideEnumEntryPages
      */
     enum class SensorSettingAccess(val value: UByte) {
 
