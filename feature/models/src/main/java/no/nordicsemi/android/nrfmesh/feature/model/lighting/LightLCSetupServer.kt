@@ -42,6 +42,9 @@ import no.nordicsemi.android.nrfmesh.core.ui.MeshSingleLineListItem
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
 import no.nordicsemi.android.nrfmesh.feature.models.R
 import no.nordicsemi.kotlin.mesh.core.messages.DeviceProperty
+import no.nordicsemi.kotlin.mesh.core.messages.Decimal
+import no.nordicsemi.kotlin.mesh.core.messages.toDecimal
+import no.nordicsemi.kotlin.mesh.core.messages.toDecimalOrNull
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic
 import no.nordicsemi.kotlin.mesh.core.messages.MeshMessage
 import no.nordicsemi.kotlin.mesh.core.messages.lighting.LightLCPropertyGet
@@ -49,7 +52,6 @@ import no.nordicsemi.kotlin.mesh.core.messages.lighting.LightLCPropertySet
 import no.nordicsemi.kotlin.mesh.core.messages.lighting.LightLCPropertySetUnacknowledged
 import no.nordicsemi.kotlin.mesh.core.messages.lighting.LightLCPropertyStatus
 import no.nordicsemi.kotlin.mesh.core.model.Model
-import java.math.BigDecimal
 
 /**
  * The Light LC Properties handled by the Light LC Setup Server.
@@ -318,13 +320,13 @@ private fun parse(property: DeviceProperty, text: String): DevicePropertyCharact
         DeviceProperty.LIGHT_CONTROL_AMBIENT_LUX_LEVEL_ON,
         DeviceProperty.LIGHT_CONTROL_AMBIENT_LUX_LEVEL_PROLONG,
         DeviceProperty.LIGHT_CONTROL_AMBIENT_LUX_LEVEL_STANDBY ->
-            input.toBigDecimalOrNull()
-                ?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal("167772.13") }
+            input.toDecimalOrNull()
+                ?.takeIf { it >= Decimal.ZERO && it <= "167772.13".toDecimal() }
                 ?.let { DevicePropertyCharacteristic.Illuminance(it) }
 
         DeviceProperty.LIGHT_CONTROL_REGULATOR_ACCURACY ->
-            input.toBigDecimalOrNull()
-                ?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal(100) }
+            input.toDecimalOrNull()
+                ?.takeIf { it >= Decimal.ZERO && it <= Decimal(100) }
                 ?.let { DevicePropertyCharacteristic.Percentage8(it) }
 
         DeviceProperty.LIGHT_CONTROL_REGULATOR_KID,

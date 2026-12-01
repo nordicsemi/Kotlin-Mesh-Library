@@ -61,6 +61,7 @@ import no.nordicsemi.kotlin.mesh.core.messages.GenericPropertyAccess
 import no.nordicsemi.kotlin.mesh.core.messages.MeshMessage
 import no.nordicsemi.kotlin.mesh.core.messages.PropertyField
 import no.nordicsemi.kotlin.mesh.core.messages.PropertyFieldType
+import no.nordicsemi.kotlin.mesh.core.messages.toDecimalOrNull
 import no.nordicsemi.kotlin.mesh.core.messages.characteristicOf
 import no.nordicsemi.kotlin.mesh.core.messages.inputFields
 import no.nordicsemi.kotlin.mesh.core.messages.generic.GenericAdminPropertiesGet
@@ -503,9 +504,9 @@ private fun PropertyField.defaultText() = if (type == PropertyFieldType.BOOLEAN)
 /** Whether the text is a number in the range of the field, without a fraction when required. */
 internal fun PropertyField.accepts(text: String): Boolean {
     if (type == PropertyFieldType.BOOLEAN) return text == "true" || text == "false"
-    val number = text.trim().toBigDecimalOrNull() ?: return false
+    val number = text.trim().toDecimalOrNull() ?: return false
     val inRange = range?.contains(number) ?: true
-    return inRange && (type != PropertyFieldType.WHOLE_NUMBER || number.stripTrailingZeros().scale() <= 0)
+    return inRange && (type != PropertyFieldType.WHOLE_NUMBER || number.isWhole)
 }
 
 /** A switch for a boolean, or a number field with the unit of the value. */

@@ -5,8 +5,6 @@ package no.nordicsemi.kotlin.mesh.core.messages
 import no.nordicsemi.kotlin.data.toByteArray
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.INVALID
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.UNKNOWN
-import java.math.BigDecimal
-import java.math.RoundingMode
 import no.nordicsemi.kotlin.data.ByteOrder
 import kotlin.math.ln
 import kotlin.math.pow
@@ -31,7 +29,7 @@ sealed class ValidDecimal {
      *
      * @property value The decimal value.
      */
-    data class Valid(val value: BigDecimal) : ValidDecimal()
+    data class Valid(val value: Decimal) : ValidDecimal()
 
     /**
      * The value is invalid.
@@ -153,7 +151,7 @@ enum class ButtonStatus {
  * #### Encoding sample
  * ```kotlin
  * // The value will be encoded as 0xD204 (12.34).
- * val characteristic = DevicePropertyCharacteristic.ElectricCurrent(BigDecimal("12.345"))
+ * val characteristic = DevicePropertyCharacteristic.ElectricCurrent("12.345".toDecimal())
  * ```
  * #### Decoding sample
  * ```kotlin
@@ -194,7 +192,7 @@ sealed class DevicePropertyCharacteristic {
      *                           not known.
      */
     data class AverageCurrent(
-        val value: BigDecimal?,
+        val value: Decimal?,
         val sensingDuration: TimeExponential?,
     ) : DevicePropertyCharacteristic()
 
@@ -208,7 +206,7 @@ sealed class DevicePropertyCharacteristic {
      *                           not known.
      */
     data class AverageVoltage(
-        val value: BigDecimal?,
+        val value: Decimal?,
         val sensingDuration: TimeExponential?,
     ) : DevicePropertyCharacteristic()
 
@@ -263,7 +261,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class ElectricCurrent(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class ElectricCurrent(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * Energy consumption.
@@ -344,7 +342,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Humidity(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Humidity(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * An illuminance.
@@ -353,7 +351,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Illuminance(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Illuminance(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * A percentage, encoded on a single octet.
@@ -362,7 +360,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Percentage8(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Percentage8(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * A perceived lightness.
@@ -378,7 +376,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Power(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Power(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * A pressure.
@@ -387,7 +385,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value.
      */
-    data class Pressure(val value: BigDecimal) : DevicePropertyCharacteristic()
+    data class Pressure(val value: Decimal) : DevicePropertyCharacteristic()
 
     /**
      * A rainfall.
@@ -405,7 +403,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Temperature(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Temperature(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * A temperature, encoded on a single octet.
@@ -414,7 +412,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Temperature8(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Temperature8(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * A time period expressed in hours, encoded on three octets.
@@ -467,7 +465,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Voltage(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Voltage(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * Whether a change in acceleration was detected.
@@ -543,7 +541,7 @@ sealed class DevicePropertyCharacteristic {
      *
      * @property value The value, or `null` when it is not known.
      */
-    data class Humidity8(val value: BigDecimal?) : DevicePropertyCharacteristic()
+    data class Humidity8(val value: Decimal?) : DevicePropertyCharacteristic()
 
     /**
      * An illuminance, encoded on two octets.
@@ -568,8 +566,8 @@ sealed class DevicePropertyCharacteristic {
      * @property humidity    The relative humidity in percent, or `null` when it is not known.
      */
     data class TemperatureAndHumidity8(
-        val temperature: BigDecimal?,
-        val humidity: BigDecimal?,
+        val temperature: Decimal?,
+        val humidity: Decimal?,
     ) : DevicePropertyCharacteristic()
 
     /**
@@ -579,8 +577,8 @@ sealed class DevicePropertyCharacteristic {
      * @property humidity    The relative humidity in percent, or `null` when it is not known.
      */
     data class TemperatureAndHumidity(
-        val temperature: BigDecimal?,
-        val humidity: BigDecimal?,
+        val temperature: Decimal?,
+        val humidity: Decimal?,
     ) : DevicePropertyCharacteristic()
 
     /**
@@ -592,7 +590,7 @@ sealed class DevicePropertyCharacteristic {
      */
     data class SubSensorWeights(
         val steps: UByte?,
-        val weights: List<BigDecimal?>,
+        val weights: List<Decimal?>,
     ) : DevicePropertyCharacteristic()
 
     /**
@@ -627,7 +625,7 @@ sealed class DevicePropertyCharacteristic {
                     timeElapsedSinceLastEvent.toData() +
                     sensingDuration.toData()
 
-            // BigDecimal? as UInt8 with 0xFF as unknown:
+            // Decimal? as UInt8 with 0xFF as unknown:
             is Percentage8 -> value.toData(
                 length = 1,
                 range = ZERO..HUNDRED,
@@ -635,10 +633,10 @@ sealed class DevicePropertyCharacteristic {
                 unknownValue = 0xFF,
             )
 
-            // BigDecimal? as Int8 with 0x7F as unknown (see Errata 15863):
+            // Decimal? as Int8 with 0x7F as unknown (see Errata 15863):
             is Temperature8 -> value.toData(
                 length = 1,
-                range = BigDecimal("-64.0")..BigDecimal("63.0"),
+                range = "-64.0".toDecimal().."63.0".toDecimal(),
                 resolution = HALF,
                 unknownValue = 0x7F,
             )
@@ -653,7 +651,7 @@ sealed class DevicePropertyCharacteristic {
             is PerceivedLightness -> value.toByteArray(order = ByteOrder.LITTLE_ENDIAN)
             is Rainfall -> value.toByteArray(order = ByteOrder.LITTLE_ENDIAN)
 
-            // BigDecimal? as UInt16 with 0xFFFF as unknown:
+            // Decimal? as UInt16 with 0xFFFF as unknown:
             is Humidity -> value.toData(
                 length = 2,
                 range = ZERO..HUNDRED,
@@ -685,10 +683,10 @@ sealed class DevicePropertyCharacteristic {
                 unknownValue = 0xFFFF,
             ) + sensingDuration.toData()
 
-            // BigDecimal? as Int16 with 0x8000 as unknown:
+            // Decimal? as Int16 with 0x8000 as unknown:
             is Temperature -> value.toData(
                 length = 2,
-                range = BigDecimal("-273.15")..BigDecimal("327.67"),
+                range = "-273.15".toDecimal().."327.67".toDecimal(),
                 resolution = CENTI,
                 unknownValue = 0x8000,
             )
@@ -699,16 +697,16 @@ sealed class DevicePropertyCharacteristic {
             is TimeMillisecond24 -> value.toData(length = 3, unknownValue = 0xFFFFFF)
             is Energy -> value.toData(length = 3, unknownValue = 0xFFFFFF)
 
-            // BigDecimal? as UInt24 with 0xFFFFFF as unknown:
+            // Decimal? as UInt24 with 0xFFFFFF as unknown:
             is Illuminance -> value.toData(
                 length = 3,
-                range = ZERO..BigDecimal("167772.14"),
+                range = ZERO.."167772.14".toDecimal(),
                 resolution = CENTI,
                 unknownValue = 0xFFFFFF,
             )
             is Power -> value.toData(
                 length = 3,
-                range = ZERO..BigDecimal("1677721.3"),
+                range = ZERO.."1677721.3".toDecimal(),
                 resolution = DECI,
                 unknownValue = 0xFFFFFF,
             )
@@ -719,17 +717,17 @@ sealed class DevicePropertyCharacteristic {
                 else -> (value.epochSeconds / SECONDS_PER_DAY).toData(length = 3)
             }
 
-            // BigDecimal as UInt32:
+            // Decimal as UInt32:
             is Pressure -> value.toData(
                 length = 4,
-                range = ZERO..BigDecimal(UInt.MAX_VALUE.toLong()),
+                range = ZERO..Decimal(UInt.MAX_VALUE.toLong()),
                 resolution = DECI,
             )
 
             // ValidDecimal? as UInt24 with 0xFFFFFE as invalid and 0xFFFFFF as unknown:
             is ApparentPower -> value.toData(
                 length = 3,
-                range = ZERO..BigDecimal("1677721.3"),
+                range = ZERO.."1677721.3".toDecimal(),
                 resolution = DECI,
                 invalidValue = 0xFFFFFE,
                 unknownValue = 0xFFFFFF,
@@ -788,7 +786,7 @@ sealed class DevicePropertyCharacteristic {
                 y.toData(2, PRECISE_ACCELERATION_RANGE, MILLI, 0x7FFE, 0x7FFF) +
                 z.toData(2, PRECISE_ACCELERATION_RANGE, MILLI, 0x7FFE, 0x7FFF)
 
-            // BigDecimal? as UInt8 with 0xFF as unknown:
+            // Decimal? as UInt8 with 0xFF as unknown:
             is Humidity8 -> value.toData(
                 length = 1,
                 range = ZERO..HUNDRED,
@@ -831,13 +829,13 @@ sealed class DevicePropertyCharacteristic {
                 "time elapsed since last event: ${timeElapsedSinceLastEvent ?: "unknown"}, " +
                 "sensing duration: ${sensingDuration ?: "unknown"}"
 
-            // BigDecimal:
-            is Pressure -> value.format(ZERO..BigDecimal(UInt.MAX_VALUE.toLong() / 10), " Pa")
+            // Decimal:
+            is Pressure -> value.format(ZERO..Decimal(UInt.MAX_VALUE.toLong() / 10), " Pa")
 
-            // BigDecimal?:
+            // Decimal?:
             is Percentage8 -> value?.format(ZERO..HUNDRED, "%") ?: UNKNOWN
             is Humidity -> value?.format(ZERO..HUNDRED, "%") ?: UNKNOWN
-            is Temperature8 -> value?.format(BigDecimal("-64")..BigDecimal("63"), "°C") ?: UNKNOWN
+            is Temperature8 -> value?.format("-64".toDecimal().."63".toDecimal(), "°C") ?: UNKNOWN
             is ElectricCurrent -> value?.format(ZERO..MAX_CURRENT, " A") ?: UNKNOWN
             is AverageCurrent -> value
                 ?.let {
@@ -845,10 +843,10 @@ sealed class DevicePropertyCharacteristic {
                         (sensingDuration?.toString() ?: "an unknown time")
                 }
                 ?: UNKNOWN
-            is Illuminance -> value?.format(ZERO..BigDecimal("167772.14"), " lux") ?: UNKNOWN
-            is Power -> value?.format(ZERO..BigDecimal("1677721.3"), " W") ?: UNKNOWN
+            is Illuminance -> value?.format(ZERO.."167772.14".toDecimal(), " lux") ?: UNKNOWN
+            is Power -> value?.format(ZERO.."1677721.3".toDecimal(), " W") ?: UNKNOWN
             is Temperature -> value
-                ?.format(BigDecimal("-273.15")..BigDecimal("327.67"), "°C") ?: UNKNOWN
+                ?.format("-273.15".toDecimal().."327.67".toDecimal(), "°C") ?: UNKNOWN
             is Voltage -> when {
                 value == null -> UNKNOWN
                 value.signum() <= 0 -> "0 V or lower"
@@ -891,9 +889,9 @@ sealed class DevicePropertyCharacteristic {
             is TimeSecond32 -> value?.toLong()?.seconds?.toString() ?: UNKNOWN
 
             // ValidDecimal?:
-            is Energy32 -> value.format(ZERO..BigDecimal(UInt.MAX_VALUE.toLong()), " kWh")
-            is ApparentEnergy32 -> value.format(ZERO..BigDecimal(UInt.MAX_VALUE.toLong()), " kVAh")
-            is ApparentPower -> value.format(ZERO..BigDecimal("1677721.3"), " VA")
+            is Energy32 -> value.format(ZERO..Decimal(UInt.MAX_VALUE.toLong()), " kWh")
+            is ApparentEnergy32 -> value.format(ZERO..Decimal(UInt.MAX_VALUE.toLong()), " kVAh")
+            is ApparentPower -> value.format(ZERO.."1677721.3".toDecimal(), " VA")
 
             // Instant?:
             is DateUtc -> value?.toString() ?: UNKNOWN
@@ -950,27 +948,27 @@ sealed class DevicePropertyCharacteristic {
         /** Text used when the characteristic value is not valid. */
         const val INVALID = "Value is not valid"
 
-        internal val ZERO: BigDecimal = BigDecimal.ZERO
-        internal val HUNDRED: BigDecimal = BigDecimal("100")
-        internal val HALF: BigDecimal = BigDecimal("0.5")
-        internal val DECI: BigDecimal = BigDecimal("0.1")
-        internal val CENTI: BigDecimal = BigDecimal("0.01")
-        internal val MILLI: BigDecimal = BigDecimal("0.001")
+        internal val ZERO: Decimal = Decimal.ZERO
+        internal val HUNDRED: Decimal = "100".toDecimal()
+        internal val HALF: Decimal = "0.5".toDecimal()
+        internal val DECI: Decimal = "0.1".toDecimal()
+        internal val CENTI: Decimal = "0.01".toDecimal()
+        internal val MILLI: Decimal = "0.001".toDecimal()
 
         /** Resolution of a voltage value, 1/64 V. */
-        internal val VOLTAGE_RESOLUTION: BigDecimal = BigDecimal("0.015625")
+        internal val VOLTAGE_RESOLUTION: Decimal = "0.015625".toDecimal()
 
         /** Range of an acceleration in g, with a resolution of 0.01 g. */
-        internal val ACCELERATION_RANGE: ClosedRange<BigDecimal> =
-            BigDecimal("-1.28")..BigDecimal("1.25")
+        internal val ACCELERATION_RANGE: ClosedRange<Decimal> =
+            "-1.28".toDecimal().."1.25".toDecimal()
 
         /** Range of a precise acceleration in g, with a resolution of 0.001 g. */
-        internal val PRECISE_ACCELERATION_RANGE: ClosedRange<BigDecimal> =
-            BigDecimal("-32.768")..BigDecimal("32.765")
+        internal val PRECISE_ACCELERATION_RANGE: ClosedRange<Decimal> =
+            "-32.768".toDecimal().."32.765".toDecimal()
 
-        internal val MAX_CURRENT: BigDecimal = BigDecimal("655.34")
-        internal val MAX_VOLTAGE: BigDecimal = BigDecimal("1022")
-        internal val MAX_ENERGY_32: BigDecimal = BigDecimal("4294967.293")
+        internal val MAX_CURRENT: Decimal = "655.34".toDecimal()
+        internal val MAX_VOLTAGE: Decimal = "1022".toDecimal()
+        internal val MAX_ENERGY_32: Decimal = "4294967.293".toDecimal()
 
         private const val SECONDS_PER_DAY = 86_400L
         private val UNKNOWN_16 = 0xFFFF.toUShort()
@@ -1016,36 +1014,34 @@ private fun UInt?.toData(length: Int, unknownValue: Long): ByteArray =
  * @param resolution   The conversion resolution.
  * @param unknownValue The value used when the value is not known.
  */
-private fun BigDecimal?.toData(
+private fun Decimal?.toData(
     length: Int,
-    range: ClosedRange<BigDecimal>,
-    resolution: BigDecimal,
+    range: ClosedRange<Decimal>,
+    resolution: Decimal,
     unknownValue: Long,
 ): ByteArray = when (this) {
     null -> unknownValue.toData(length)
     else -> coerceIn(range.start, range.endInclusive)
-        .divide(resolution, 10, RoundingMode.HALF_UP)
-        .setScale(0, RoundingMode.DOWN)
-        .toLong()
+        .quotient(resolution)
         .toData(length)
 }
 
 /**
  * Returns the value as data of the given length.
  */
-private fun BigDecimal.toData(
+private fun Decimal.toData(
     length: Int,
-    range: ClosedRange<BigDecimal>,
-    resolution: BigDecimal,
-): ByteArray = (this as BigDecimal?).toData(length, range, resolution, unknownValue = 0L)
+    range: ClosedRange<Decimal>,
+    resolution: Decimal,
+): ByteArray = (this as Decimal?).toData(length, range, resolution, unknownValue = 0L)
 
 /**
  * Returns the value as data of the given length, or the invalid or unknown value respectively.
  */
 private fun ValidDecimal?.toData(
     length: Int,
-    range: ClosedRange<BigDecimal>,
-    resolution: BigDecimal,
+    range: ClosedRange<Decimal>,
+    resolution: Decimal,
     invalidValue: Long,
     unknownValue: Long,
 ): ByteArray = when (this) {
@@ -1068,15 +1064,14 @@ private fun String.toData(length: Int): ByteArray =
  * of a minute or longer use the format of [Duration].
  */
 private fun Duration.describe(): String {
-    val seconds = toDouble(DurationUnit.SECONDS)
-    if (seconds >= 60) return toString()
-    val text = BigDecimal(seconds).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros()
+    if (this >= 60.seconds) return toString()
+    val text = Decimal(inWholeMicroseconds, scale = 6).roundTo(3).stripTrailingZeros()
         .toPlainString()
     return if (text == "1") "1 second" else "$text seconds"
 }
 
 /** Describes an acceleration along an axis, which may be out of range or not known. */
-private fun ValidDecimal?.formatAxis(range: ClosedRange<BigDecimal>): String = when (this) {
+private fun ValidDecimal?.formatAxis(range: ClosedRange<Decimal>): String = when (this) {
     null -> "unknown"
     is ValidDecimal.Invalid -> "out of range"
     is ValidDecimal.Valid -> value.format(range, " g")
@@ -1094,18 +1089,15 @@ private fun FloorNumber.describe(): String = when {
 /**
  * Formats the value clamped to the given range, with 1 to 3 fraction digits and the given unit.
  */
-private fun BigDecimal.format(range: ClosedRange<BigDecimal>, unit: String): String {
-    val value = coerceIn(range.start, range.endInclusive)
-        .setScale(3, RoundingMode.HALF_UP)
-        .stripTrailingZeros()
-    val scale = if (value.scale() < 1) 1 else value.scale()
-    return value.setScale(scale, RoundingMode.HALF_UP).toPlainString() + unit
+private fun Decimal.format(range: ClosedRange<Decimal>, unit: String): String {
+    val value = coerceIn(range.start, range.endInclusive).roundTo(3).stripTrailingZeros()
+    return value.roundTo(maxOf(value.scale, 1)).toPlainString() + unit
 }
 
 /**
  * Formats an optional [ValidDecimal] value.
  */
-private fun ValidDecimal?.format(range: ClosedRange<BigDecimal>, unit: String): String =
+private fun ValidDecimal?.format(range: ClosedRange<Decimal>, unit: String): String =
     when (this) {
         null -> DevicePropertyCharacteristic.UNKNOWN
         is ValidDecimal.Invalid -> DevicePropertyCharacteristic.INVALID

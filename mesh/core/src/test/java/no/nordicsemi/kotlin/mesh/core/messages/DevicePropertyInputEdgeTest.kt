@@ -1,6 +1,5 @@
 package no.nordicsemi.kotlin.mesh.core.messages
 
-import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -101,7 +100,7 @@ class DevicePropertyInputEdgeTest {
         // The highest value is shown as it is, and not as the one below it.
         assertEquals(
             "167772.14 lux",
-            DevicePropertyCharacteristic.Illuminance(BigDecimal("167772.14")).description
+            DevicePropertyCharacteristic.Illuminance("167772.14".toDecimal()).description
         )
     }
 

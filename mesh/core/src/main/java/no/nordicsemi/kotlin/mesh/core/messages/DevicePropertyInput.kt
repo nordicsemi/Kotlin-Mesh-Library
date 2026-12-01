@@ -7,7 +7,6 @@ import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Comp
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.MAX_VOLTAGE
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.PRECISE_ACCELERATION_RANGE
 import no.nordicsemi.kotlin.mesh.core.messages.DevicePropertyCharacteristic.Companion.ZERO
-import java.math.BigDecimal
 import kotlin.time.Duration.Companion.seconds
 
 /** The kind of value a [PropertyField] accepts. */
@@ -34,7 +33,7 @@ data class PropertyField(
     val name: String,
     val unit: String?,
     val type: PropertyFieldType,
-    val range: ClosedRange<BigDecimal>? = null,
+    val range: ClosedRange<Decimal>? = null,
 )
 
 /**
@@ -78,9 +77,9 @@ private class Spec(
 )
 
 private const val VALUE = "Value"
-private val MAX_SECONDS = BigDecimal("66560641")
-private val MAX_24 = BigDecimal(0xFFFFFE)
-private val MAX_16 = BigDecimal(0xFFFE)
+private val MAX_SECONDS = "66560641".toDecimal()
+private val MAX_24 = Decimal(0xFFFFFE)
+private val MAX_16 = Decimal(0xFFFE)
 
 private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
     is Bool -> Spec(listOf(PropertyField(VALUE, null, PropertyFieldType.BOOLEAN))) {
@@ -91,17 +90,17 @@ private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
         }
     }
 
-    is UvIndex -> whole(unit = null, max = BigDecimal(0xFF)) { UvIndex(it.toInt().toUByte()) }
+    is UvIndex -> whole(unit = null, max = Decimal(0xFF)) { UvIndex(it.toInt().toUByte()) }
 
     is Percentage8 -> decimal("%", ZERO..HUNDRED) { Percentage8(it) }
     is Humidity -> decimal("%", ZERO..HUNDRED) { Humidity(it) }
-    is Temperature8 -> decimal("°C", BigDecimal("-64")..BigDecimal("63")) { Temperature8(it) }
+    is Temperature8 -> decimal("°C", "-64".toDecimal().."63".toDecimal()) { Temperature8(it) }
     is Temperature ->
-        decimal("°C", BigDecimal("-273.15")..BigDecimal("327.67")) { Temperature(it) }
+        decimal("°C", "-273.15".toDecimal().."327.67".toDecimal()) { Temperature(it) }
     is ElectricCurrent -> decimal("A", ZERO..MAX_CURRENT) { ElectricCurrent(it) }
     is Voltage -> decimal("V", ZERO..MAX_VOLTAGE) { Voltage(it) }
-    is Illuminance -> decimal("lx", ZERO..BigDecimal("167772.14")) { Illuminance(it) }
-    is Power -> decimal("W", ZERO..BigDecimal("1677721.3")) { Power(it) }
+    is Illuminance -> decimal("lx", ZERO.."167772.14".toDecimal()) { Illuminance(it) }
+    is Power -> decimal("W", ZERO.."1677721.3".toDecimal()) { Power(it) }
 
     is AverageCurrent -> average("A", ZERO..MAX_CURRENT) { value, time ->
         AverageCurrent(value, time)
@@ -114,9 +113,9 @@ private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
     is TimeSecond16 -> whole("s", MAX_16) { TimeSecond16(it.toInt().toUShort()) }
     is Co2Concentration -> whole("ppm", MAX_16) { Co2Concentration(it.toInt().toUShort()) }
     is VocConcentration -> whole("ppb", MAX_16) { VocConcentration(it.toInt().toUShort()) }
-    is Rainfall -> whole("mm", BigDecimal(0xFFFF)) { Rainfall(it.toInt().toUShort()) }
+    is Rainfall -> whole("mm", Decimal(0xFFFF)) { Rainfall(it.toInt().toUShort()) }
     is PerceivedLightness ->
-        whole(unit = null, max = BigDecimal(0xFFFF)) { PerceivedLightness(it.toInt().toUShort()) }
+        whole(unit = null, max = Decimal(0xFFFF)) { PerceivedLightness(it.toInt().toUShort()) }
 
     is Count24 -> whole(unit = null, max = MAX_24) { Count24(it.toLong().toUInt()) }
     is TimeHour24 -> whole("h", MAX_24) { TimeHour24(it.toLong().toUInt()) }
@@ -124,11 +123,11 @@ private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
     is Energy -> whole("kWh", MAX_24) { Energy(it.toLong().toUInt()) }
 
     is Humidity8 -> decimal("%", ZERO..HUNDRED) { Humidity8(it) }
-    is Illuminance16 -> whole("lx", max = BigDecimal(0xFFFE)) {
+    is Illuminance16 -> whole("lx", max = Decimal(0xFFFE)) {
         Illuminance16(it.toInt().toUShort())
     }
     is Percentage8Steps ->
-        whole(unit = null, max = BigDecimal(200), min = BigDecimal.ONE) {
+        whole(unit = null, max = Decimal(200), min = Decimal.ONE) {
             Percentage8Steps(it.toInt().toUByte())
         }
 
@@ -145,16 +144,16 @@ private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
         axes(PRECISE_ACCELERATION_RANGE) { x, y, z -> PreciseAcceleration3d(x, y, z) }
 
     is TemperatureAndHumidity8 ->
-        temperatureAndHumidity(BigDecimal("-64")..BigDecimal("63")) { t, h ->
+        temperatureAndHumidity("-64".toDecimal().."63".toDecimal()) { t, h ->
             TemperatureAndHumidity8(t, h)
         }
     is TemperatureAndHumidity ->
-        temperatureAndHumidity(BigDecimal("-273.15")..BigDecimal("327.67")) { t, h ->
+        temperatureAndHumidity("-273.15".toDecimal().."327.67".toDecimal()) { t, h ->
             TemperatureAndHumidity(t, h)
         }
 
     is SubSensorWeights -> {
-        val steps = BigDecimal.ONE..BigDecimal(200)
+        val steps = Decimal.ONE..Decimal(200)
         val percent = ZERO..HUNDRED
         Spec(
             listOf(PropertyField("Steps", null, PropertyFieldType.WHOLE_NUMBER, steps)) +
@@ -174,7 +173,7 @@ private fun DevicePropertyCharacteristic.spec(): Spec? = when (this) {
 
 /** Three accelerations in g, one for each axis. */
 private fun axes(
-    range: ClosedRange<BigDecimal>,
+    range: ClosedRange<Decimal>,
     create: (ValidDecimal, ValidDecimal, ValidDecimal) -> DevicePropertyCharacteristic,
 ) = Spec(
     listOf("X", "Y", "Z").map { PropertyField(it, "g", PropertyFieldType.DECIMAL, range) }
@@ -185,8 +184,8 @@ private fun axes(
 
 /** A temperature in degrees Celsius and a relative humidity in percent. */
 private fun temperatureAndHumidity(
-    temperatureRange: ClosedRange<BigDecimal>,
-    create: (BigDecimal, BigDecimal) -> DevicePropertyCharacteristic,
+    temperatureRange: ClosedRange<Decimal>,
+    create: (Decimal, Decimal) -> DevicePropertyCharacteristic,
 ) = Spec(
     listOf(
         PropertyField("Temperature", "°C", PropertyFieldType.DECIMAL, temperatureRange),
@@ -200,17 +199,17 @@ private fun temperatureAndHumidity(
 
 private fun decimal(
     unit: String,
-    range: ClosedRange<BigDecimal>,
-    create: (BigDecimal) -> DevicePropertyCharacteristic,
+    range: ClosedRange<Decimal>,
+    create: (Decimal) -> DevicePropertyCharacteristic,
 ) = Spec(listOf(PropertyField(VALUE, unit, PropertyFieldType.DECIMAL, range))) {
     it[0].toDecimal(range)?.let(create)
 }
 
 private fun whole(
     unit: String?,
-    max: BigDecimal,
-    min: BigDecimal = ZERO,
-    create: (BigDecimal) -> DevicePropertyCharacteristic,
+    max: Decimal,
+    min: Decimal = ZERO,
+    create: (Decimal) -> DevicePropertyCharacteristic,
 ): Spec {
     val range = min..max
     return Spec(listOf(PropertyField(VALUE, unit, PropertyFieldType.WHOLE_NUMBER, range))) {
@@ -221,8 +220,8 @@ private fun whole(
 /** A value averaged over a sensing duration, which is given in seconds. */
 private fun average(
     unit: String,
-    range: ClosedRange<BigDecimal>,
-    create: (BigDecimal, TimeExponential) -> DevicePropertyCharacteristic,
+    range: ClosedRange<Decimal>,
+    create: (Decimal, TimeExponential) -> DevicePropertyCharacteristic,
 ): Spec {
     val seconds = ZERO..MAX_SECONDS
     return Spec(
@@ -238,8 +237,8 @@ private fun average(
     }
 }
 
-private fun String.toDecimal(range: ClosedRange<BigDecimal>): BigDecimal? =
-    trim().toBigDecimalOrNull()?.takeIf { it in range }
+private fun String.toDecimal(range: ClosedRange<Decimal>): Decimal? =
+    trim().toDecimalOrNull()?.takeIf { it in range }
 
-private fun String.toWhole(range: ClosedRange<BigDecimal>): BigDecimal? =
-    toDecimal(range)?.takeIf { it.stripTrailingZeros().scale() <= 0 }
+private fun String.toWhole(range: ClosedRange<Decimal>): Decimal? =
+    toDecimal(range)?.takeIf { it.isWhole }
