@@ -1,5 +1,6 @@
 package no.nordicsemi.android.nrfmesh.feature.quickconfiguration
 
+import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.ScrollState
@@ -64,7 +65,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Warning
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarningSubject
+import androidx.compose.material.icons.outlined.DeviceHub
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,6 +121,7 @@ import kotlin.math.roundToInt
 internal fun QuickConfigurationScreen(
     uiState: QuickConfigurationUiState,
     onModeSelected: (QuickConfigurationMode) -> Unit,
+    onPresetSelected: (NodePreset) -> Unit,
     onKeyToggled: (ApplicationKey) -> Unit,
     onGroupToggled: (Group) -> Unit,
     onFixedGroupToggled: (FixedGroupAddress) -> Unit,
@@ -216,6 +224,7 @@ internal fun QuickConfigurationScreen(
                             QuickConfigurationStep.Selection -> SelectionPage(
                                 uiState = uiState,
                                 onModeSelected = onModeSelected,
+                                onPresetSelected = onPresetSelected,
                                 onKeyToggled = onKeyToggled,
                                 onGroupToggled = onGroupToggled,
                                 onFixedGroupToggled = onFixedGroupToggled,
@@ -297,10 +306,18 @@ internal fun QuickConfigurationScreen(
                                 iconAtEnd = true,
                                 enabled = canProceed,
                                 onClick = dropUnlessResumed {
+                                    // A preset applies to the whole node, so there are no models to
+                                    // select and the tasks are created and executed right away.
+                                    val isPreset = currentStep == QuickConfigurationStep.Selection &&
+                                            uiState.mode == QuickConfigurationMode.Preset
                                     // The tasks are created and executed when the last page is shown.
-                                    if (currentStep == QuickConfigurationStep.Models) onApplyPressed()
+                                    if (currentStep == QuickConfigurationStep.Models || isPreset) {
+                                        onApplyPressed()
+                                    }
                                     scope.launch {
-                                        pagerState.requestScrollToPage(page = pagerState.currentPage + 1)
+                                        pagerState.requestScrollToPage(
+                                            page = pagerState.currentPage + if (isPreset) 2 else 1
+                                        )
                                     }
                                 }
                             )
@@ -343,6 +360,7 @@ private fun RowScope.ButtonRow(
 private fun SelectionPage(
     uiState: QuickConfigurationUiState,
     onModeSelected: (QuickConfigurationMode) -> Unit,
+    onPresetSelected: (NodePreset) -> Unit,
     onKeyToggled: (ApplicationKey) -> Unit,
     onGroupToggled: (Group) -> Unit,
     onFixedGroupToggled: (FixedGroupAddress) -> Unit,
@@ -411,6 +429,35 @@ private fun SelectionPage(
         }
     }
     when (uiState.mode) {
+        QuickConfigurationMode.Preset -> {
+            SectionTitle(title = stringResource(R.string.label_presets))
+            if (uiState.presets.isEmpty()) {
+                MeshNoItemsAvailable(
+                    modifier = Modifier.fillMaxWidth(),
+                    imageVector = Icons.Outlined.Tune,
+                    title = stringResource(R.string.label_no_presets)
+                )
+            }
+            uiState.presets.forEach { preset ->
+                ElevatedCardItem(
+                    imageVector = Icons.Outlined.Tune,
+                    title = preset.name,
+                    subtitle = stringResource(
+                        R.string.label_preset_summary,
+                        preset.configuredModels
+                    ),
+                    onClick = { onPresetSelected(preset) },
+                    titleAction = {
+                        RadioButton(
+                            modifier = Modifier.padding(end = 16.dp),
+                            selected = preset.id == uiState.selectedPreset?.id,
+                            onClick = null
+                        )
+                    }
+                )
+            }
+        }
+
         QuickConfigurationMode.Bind -> {
             SelectableHeader(
                 title = stringResource(R.string.label_application_keys),
@@ -614,6 +661,25 @@ private fun ConfigurationPage(
         modifier = Modifier.padding(top = 8.dp),
         title = stringResource(R.string.label_configuration)
     )
+    uiState.presetWarnings.forEach {
+        ElevatedCardItem(
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = warningColor.copy(alpha = 0.12f)
+            ),
+            imageVector = it.subject.icon(),
+            imageTint = warningColor,
+            title = it.message
+        )
+    }
+    if (uiState.nothingToConfigure && uiState.mode == QuickConfigurationMode.Preset) {
+        ElevatedCardItem(
+            imageVector = Icons.Outlined.Check,
+            title = stringResource(R.string.label_preset_no_configuration_required),
+            subtitle = stringResource(R.string.label_no_configuration_required),
+            subtitleTextColor = successColor
+        )
+        return
+    }
     if (uiState.nothingToConfigure) {
         // Everything that was selected is already configured on the node.
         uiState.alreadyConfigured.forEach {
@@ -692,22 +758,33 @@ private fun ModeSelector(
     }
 }
 
+/** The icon used for the same thing elsewhere in the app. */
+private fun PresetWarningSubject.icon(): ImageVector = when (this) {
+    PresetWarningSubject.Element -> Icons.Outlined.DeviceHub
+    PresetWarningSubject.Model -> Icons.Outlined.Widgets
+    PresetWarningSubject.ApplicationKey, PresetWarningSubject.NetworkKey -> Icons.Outlined.AddLink
+    PresetWarningSubject.Group -> Icons.Outlined.GroupWork
+}
+
 private fun QuickConfigurationMode.icon(): ImageVector = when (this) {
     QuickConfigurationMode.Bind -> Icons.Outlined.AddLink
     QuickConfigurationMode.Subscribe -> Icons.Outlined.GroupWork
     QuickConfigurationMode.Publish -> Icons.Outlined.Publish
+    QuickConfigurationMode.Preset -> Icons.Outlined.Tune
 }
 
 private fun QuickConfigurationMode.label(): Int = when (this) {
     QuickConfigurationMode.Bind -> R.string.label_bind
     QuickConfigurationMode.Subscribe -> R.string.label_subscribe
     QuickConfigurationMode.Publish -> R.string.label_publication
+    QuickConfigurationMode.Preset -> R.string.label_preset
 }
 
 private fun QuickConfigurationMode.description(): Int = when (this) {
     QuickConfigurationMode.Bind -> R.string.label_bind_app_keys_rationale
     QuickConfigurationMode.Subscribe -> R.string.label_subscribe_rationale
     QuickConfigurationMode.Publish -> R.string.label_set_publication_rationale
+    QuickConfigurationMode.Preset -> R.string.label_preset_rationale
 }
 
 /** A section title with a button that selects or deselects all the items of the section. */

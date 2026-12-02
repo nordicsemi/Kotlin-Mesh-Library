@@ -1,5 +1,9 @@
 package no.nordicsemi.android.nrfmesh.feature.quickconfiguration
 
+import no.nordicsemi.android.nrfmesh.core.data.configurator.bindTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.subscribeTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.publishTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import androidx.lifecycle.ViewModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -20,6 +24,11 @@ import no.nordicsemi.android.nrfmesh.core.common.di.IoDispatcher
 import no.nordicsemi.android.nrfmesh.core.common.fixedGroupAddressesForSubscriptions
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
+import no.nordicsemi.android.nrfmesh.core.data.configurator.compositionDataTask
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarning
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
+import no.nordicsemi.android.nrfmesh.core.data.preset.plan
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.Credentials
 import no.nordicsemi.kotlin.mesh.core.model.FixedGroupAddress
@@ -36,7 +45,7 @@ import kotlin.uuid.Uuid
 private const val DEFAULT_TTL = 255
 
 /** The kind of configuration the user wants to perform. */
-internal enum class QuickConfigurationMode { Bind, Subscribe, Publish }
+internal enum class QuickConfigurationMode { Bind, Subscribe, Publish, Preset }
 
 internal data class QuickConfigurationUiState(
     val node: Node? = null,
@@ -55,6 +64,11 @@ internal data class QuickConfigurationUiState(
     val credentials: Credentials = MasterSecurity,
     val retransmit: Retransmit = Retransmit.disabled,
     val selectedModels: Set<Model> = emptySet(),
+    /** Presets that can be applied to the node. */
+    val presets: List<NodePreset> = emptyList(),
+    val selectedPreset: NodePreset? = null,
+    /** Parts of the selected preset that cannot be applied to the node. */
+    val presetWarnings: List<PresetWarning> = emptyList(),
     val tasks: List<MeshTask> = emptyList(),
     val isExecuting: Boolean = false,
     /** The selection is already configured on the node, so there are no tasks to run. */
@@ -70,6 +84,8 @@ internal data class QuickConfigurationUiState(
                 QuickConfigurationMode.Bind -> it.supportsApplicationKeyBinding
                 QuickConfigurationMode.Subscribe -> it.supportsModelSubscription
                 QuickConfigurationMode.Publish -> it.supportsModelPublication
+                // A preset is applied to the whole node, so no models are selected.
+                QuickConfigurationMode.Preset -> false
             }
         }
 
@@ -80,6 +96,7 @@ internal data class QuickConfigurationUiState(
             QuickConfigurationMode.Subscribe ->
                 selectedGroups.isNotEmpty() || selectedFixedGroups.isNotEmpty()
             QuickConfigurationMode.Publish -> publishKey != null && destination != null
+            QuickConfigurationMode.Preset -> selectedPreset != null
         }
 }
 
@@ -90,6 +107,7 @@ internal data class QuickConfigurationUiState(
 @HiltViewModel(assistedFactory = QuickConfigurationViewModel.Factory::class)
 internal class QuickConfigurationViewModel @AssistedInject constructor(
     private val repository: CoreDataRepository,
+    private val presetStore: NodePresetStore,
     @param:IoDispatcher ioDispatcher: CoroutineDispatcher,
     @Assisted uuid: String,
 ) : ViewModel() {
@@ -107,7 +125,8 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 node = network?.node(uuid = Uuid.parse(uuidString = uuid)),
                 applicationKeys = network?.applicationKeys.orEmpty(),
                 publishKey = network?.applicationKeys?.firstOrNull(),
-                groups = network?.groups.orEmpty()
+                groups = network?.groups.orEmpty(),
+                presets = presetStore.presets()
             )
         }
         messenger.meshTaskFlow
@@ -126,6 +145,8 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     fun onModeSelected(mode: QuickConfigurationMode) = uiState.update {
         it.copy(mode = mode, selectedModels = emptySet())
     }
+
+    fun onPresetSelected(preset: NodePreset) = uiState.update { it.copy(selectedPreset = preset) }
 
     fun onKeyToggled(key: ApplicationKey) = uiState.update {
         it.copy(selectedKeys = it.selectedKeys.toggle(key))
@@ -217,6 +238,10 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     fun onApplyPressed() {
         val state = uiState.value
         val node = state.node ?: return
+        if (state.mode == QuickConfigurationMode.Preset) {
+            applyPreset(node = node, preset = state.selectedPreset ?: return)
+            return
+        }
         val models = state.models.filter { it in state.selectedModels }
         val tasks = when (state.mode) {
             QuickConfigurationMode.Bind -> bindTasks(
@@ -243,6 +268,8 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 retransmit = state.retransmit,
                 models = models
             )
+
+            QuickConfigurationMode.Preset -> return
         }
         val alreadyConfigured = when (state.mode) {
             QuickConfigurationMode.Bind -> alreadyBound(
@@ -256,7 +283,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 models = models
             )
 
-            QuickConfigurationMode.Publish -> emptyList()
+            QuickConfigurationMode.Publish, QuickConfigurationMode.Preset -> emptyList()
         }
         messenger.clear()
         tasks.forEach(messenger::enqueueTask)
@@ -270,7 +297,55 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
         run()
     }
 
-    fun onRetryPressed() = run(retry = true)
+    /**
+     * Applies the [preset] to the [node].
+     *
+     * A node whose composition data is unknown has no elements, so it is read first and the preset
+     * is planned once the node has them.
+     */
+    private fun applyPreset(node: Node, preset: NodePreset) {
+        job?.cancel()
+        job = scope.launch {
+            messenger.clear()
+            uiState.update {
+                it.copy(
+                    isExecuting = true,
+                    nothingToConfigure = false,
+                    alreadyConfigured = emptyList(),
+                    presetWarnings = emptyList()
+                )
+            }
+            if (!node.isCompositionDataReceived) {
+                messenger.enqueueTask(compositionDataTask(node = node))
+                messenger.execute()
+                // The node could not be read, so the preset cannot be planned. Retry starts over.
+                if (!node.isCompositionDataReceived) return@launch
+                messenger.clear()
+            }
+            val plan = preset.plan(node = node)
+            // The groups that the preset needed were created in the network.
+            if (plan.createdGroups.isNotEmpty()) {
+                uiState.update { it.copy(groups = node.network?.groups.orEmpty()) }
+                repository.save()
+            }
+            plan.tasks.forEach(messenger::enqueueTask)
+            uiState.update {
+                it.copy(nothingToConfigure = plan.tasks.isEmpty(), presetWarnings = plan.warnings)
+            }
+            messenger.execute()
+        }
+    }
+
+    fun onRetryPressed() {
+        val state = uiState.value
+        val node = state.node
+        val preset = state.selectedPreset
+        // Until the preset is planned, there is nothing to retry but the whole process.
+        if (state.mode == QuickConfigurationMode.Preset && node != null && preset != null &&
+            !node.isCompositionDataReceived
+        ) applyPreset(node = node, preset = preset)
+        else run(retry = true)
+    }
 
     /** Called when the user has acknowledged the failure dialog. */
     fun onFailureDismissed() = uiState.update { it.copy(failure = null) }
@@ -283,7 +358,8 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 isExecuting = false,
                 selectedModels = emptySet(),
                 nothingToConfigure = false,
-                alreadyConfigured = emptyList()
+                alreadyConfigured = emptyList(),
+                presetWarnings = emptyList()
             ) }
     }
 

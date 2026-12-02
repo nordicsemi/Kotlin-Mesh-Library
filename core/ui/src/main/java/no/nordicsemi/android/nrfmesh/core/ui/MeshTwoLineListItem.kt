@@ -114,6 +114,7 @@ fun MeshTwoLineListItem(
 fun MeshTwoLineListItem(
     modifier: Modifier = Modifier,
     imageVector: ImageVector,
+    imageTint: Color = MaterialTheme.colorScheme.primary,
     title: String,
     subtitle: String? = null,
     subtitleMaxLines: Int = 1,
@@ -130,7 +131,7 @@ fun MeshTwoLineListItem(
                     .size(24.dp),
                 imageVector = imageVector,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = imageTint
             )
         },
         title = title,
