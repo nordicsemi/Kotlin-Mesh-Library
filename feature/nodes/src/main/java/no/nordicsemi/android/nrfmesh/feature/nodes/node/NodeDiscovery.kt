@@ -1,10 +1,9 @@
 package no.nordicsemi.android.nrfmesh.feature.nodes.node
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeviceHub
 import androidx.compose.material.icons.outlined.Timer
 import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
-import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigCompositionDataGet
+import no.nordicsemi.android.nrfmesh.core.data.configurator.compositionDataTask
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigDefaultTtlGet
 import no.nordicsemi.kotlin.mesh.core.model.Node
 
@@ -23,14 +22,7 @@ internal fun discoveryTasks(
     hasDefaultTtl: Boolean = node.defaultTTL != null,
 ): List<ConfigTask> = buildList {
     if (!hasCompositionData) {
-        add(
-            ConfigTask(
-                icon = Icons.Outlined.DeviceHub,
-                label = "Reading composition data",
-                message = ConfigCompositionDataGet(page = 0x00u),
-                target = node
-            )
-        )
+        add(compositionDataTask(node = node))
     }
     if (!hasDefaultTtl) {
         add(

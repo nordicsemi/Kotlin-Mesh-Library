@@ -1,0 +1,66 @@
+package no.nordicsemi.android.nrfmesh.core.data.preset
+
+import no.nordicsemi.kotlin.mesh.core.model.Node
+import java.io.File
+
+/**
+ * Stores [NodePreset]s as JSON files, one file per preset, in a directory.
+ *
+ * A file holds a node of the Mesh Configuration Database without its device key, and is named after
+ * the preset. A preset is never replaced: when the name is taken, a number is added to the name of
+ * the new preset.
+ *
+ * A file that cannot be read is ignored, so one damaged file does not affect the other presets.
+ *
+ * @param storage Where the files are kept.
+ */
+class NodePresetStore(private val storage: PresetStorage) {
+
+    /** Keeps the files in a [directory], which is created when the first preset is saved. */
+    constructor(directory: File) : this(DirectoryPresetStorage(directory))
+
+    /** All the readable presets, sorted by name. */
+    fun presets(): List<NodePreset> = storage.ids()
+        .mapNotNull { read(it) }
+        .sortedBy { it.name.lowercase() }
+
+    /** The preset with the given [id], or null. */
+    fun preset(id: String): NodePreset? = read(id)
+
+    /**
+     * Saves the configuration of the [node] as a new preset.
+     *
+     * @param node  Node to save.
+     * @param name  Name of the preset. A number is added when it is already used.
+     * @return the preset as it was saved.
+     */
+    fun save(node: Node, name: String = node.name): NodePreset {
+        val taken = storage.ids().map { it.lowercase() }.toSet()
+        val base = name.trim().ifBlank { node.name }
+        var unique = base
+        var number = 2
+        while (unique.toFileName().lowercase() in taken) unique = "$base ${number++}"
+        val id = unique.toFileName()
+        storage.write(id, NodeConfiguration.encode(node = node, name = unique))
+        return checkNotNull(read(id)) { "Unable to read the saved preset" }
+    }
+
+    /** Deletes the preset with the given [id]. Returns true if there was such a preset. */
+    fun delete(id: String): Boolean = storage.delete(id)
+
+    private fun read(id: String) = runCatching {
+        NodePreset(id = id, node = NodeConfiguration.decode(checkNotNull(storage.read(id))))
+    }.getOrNull()
+
+    private companion object {
+        const val MAX_NAME_LENGTH = 80
+
+        /** A name that can be used for a file on any platform. */
+        fun String.toFileName() = map { if (it.isLetterOrDigit() || it in " -_()") it else '_' }
+            .joinToString("")
+            .trim()
+            .take(MAX_NAME_LENGTH)
+            .trim()
+            .ifBlank { "Preset" }
+    }
+}
