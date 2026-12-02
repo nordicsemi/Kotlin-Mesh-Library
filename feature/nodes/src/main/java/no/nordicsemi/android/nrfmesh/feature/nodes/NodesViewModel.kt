@@ -12,12 +12,14 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import javax.inject.Inject
 
 @HiltViewModel
 internal class NodesViewModel @Inject internal constructor(
     private val repository: CoreDataRepository,
+    private val presetStore: NodePresetStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(value = NodesScreenUiState())
     val uiState: StateFlow<NodesScreenUiState> = _uiState.stateIn(
@@ -40,6 +42,19 @@ internal class NodesViewModel @Inject internal constructor(
                 ) }
             }
             .launchIn(scope = viewModelScope)
+    }
+
+    /**
+     * Saves the current configuration of each of the [nodes] as a preset. A single node is saved
+     * with the given [name], while several nodes are saved with their own names.
+     *
+     * @return the names the presets were saved with.
+     */
+    internal fun onSavePresets(nodes: List<Node>, name: String): List<String> = nodes.map { node ->
+        presetStore.save(
+            node = node,
+            name = name.trim().takeIf { nodes.size == 1 }.orEmpty().ifBlank { node.name }
+        ).name
     }
 }
 

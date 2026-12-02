@@ -97,4 +97,11 @@
     <string name="label_unique_keys_rationale">Uses a unique key for Scene Setup Server</string>
     <string name="label_identify">Identify</string>
     <string name="label_this_phone">This phone</string>
+    <string name="label_save_as_preset">Save as Preset</string>
+    <string name="label_save_as_preset_rationale">Save the bindings, subscriptions, publications and settings of this node, so they can be applied to other nodes with Quick Configuration.</string>
+    <string name="label_preset_name">Preset name</string>
+    <string name="label_preset_saved">The preset \'%1$s\' has been saved.</string>
+    <string name="label_save_presets_summary">Save the configuration of %1$d nodes as presets named after the nodes.</string>
+    <string name="label_presets_saved">%1$d presets have been saved.</string>
+    <string name="label_save">Save</string>
 </resources>

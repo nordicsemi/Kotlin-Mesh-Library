@@ -27,7 +27,17 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import no.nordicsemi.android.nrfmesh.core.ui.MeshAlertDialog
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -62,8 +72,19 @@ internal fun NodesScreen(
     uiState: NodesScreenUiState,
     navigateToNode: (Uuid) -> Unit,
     identify: (Node) -> Unit,
+    selectedIds: List<String>,
+    onSelectedIdsChange: (List<String>) -> Unit,
+    onSavePresets: (List<Node>, String) -> List<String>,
     addNode: () -> Unit,
 ) {
+    // Nodes selected with a long press, which are kept by their UUIDs.
+    val selected = uiState.nodes.filter { it.uuid.toString() in selectedIds }
+    val onToggle: (Node) -> Unit = { node ->
+        val id = node.uuid.toString()
+        onSelectedIdsChange(if (id in selectedIds) selectedIds - id else selectedIds + id)
+    }
+    var showPresetDialog by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = selectedIds.isNotEmpty()) { onSelectedIdsChange(emptyList()) }
     Box(modifier = Modifier.fillMaxSize()) {
         when (uiState.nodes.isEmpty()) {
             true -> MeshNoItemsAvailable(
@@ -75,10 +96,24 @@ internal fun NodesScreen(
             false -> NodesList(
                 nodes = uiState.nodes,
                 navigateToNode = navigateToNode,
-                identify = identify
+                identify = identify,
+                selectedIds = selectedIds,
+                onToggle = onToggle
             )
         }
-        ExtendedFloatingActionButton(
+        if (selected.isNotEmpty()) {
+            ExtendedFloatingActionButton(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .defaultMinSize(minWidth = 150.dp),
+                text = { Text(text = stringResource(R.string.label_save_as_preset)) },
+                icon = { Icon(imageVector = Icons.Outlined.Tune, contentDescription = null) },
+                onClick = { showPresetDialog = true },
+                expanded = true
+            )
+        } else ExtendedFloatingActionButton(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -95,6 +130,18 @@ internal fun NodesScreen(
             expanded = true
         )
     }
+    if (showPresetDialog) {
+        SavePresetDialogs(
+            // A name is only asked for when a single node is saved, otherwise the nodes' names are used.
+            nodeName = selected.singleOrNull()?.name,
+            count = selected.size,
+            onDismiss = {
+                showPresetDialog = false
+                onSelectedIdsChange(emptyList())
+            },
+            onSave = { onSavePresets(selected, it) }
+        )
+    }
 }
 
 @Composable
@@ -102,6 +149,8 @@ private fun NodesList(
     nodes: List<Node>,
     navigateToNode: (Uuid) -> Unit,
     identify: (Node) -> Unit,
+    selectedIds: List<String>,
+    onToggle: (Node) -> Unit,
 ) {
     if (isCompactWidth()) {
         LazyColumn(
@@ -115,7 +164,9 @@ private fun NodesList(
                         itemModifier = Modifier.fillMaxWidth(),
                         node = node,
                         navigateToNode = navigateToNode,
-                        identify = identify
+                        identify = identify,
+                        selectedIds = selectedIds,
+                        onToggle = onToggle
                     )
                 }
                 item { BottomInsetSpacer(spacing = 8.dp) }
@@ -140,7 +191,9 @@ private fun NodesList(
                 SwipeToIdentifyNode(
                     node = node,
                     navigateToNode = navigateToNode,
-                    identify = identify
+                    identify = identify,
+                    selectedIds = selectedIds,
+                    onToggle = onToggle
                 )
             }
             Spacer(
@@ -165,12 +218,19 @@ private fun SwipeToIdentifyNode(
     node: Node,
     navigateToNode: (Uuid) -> Unit,
     identify: (Node) -> Unit,
+    selectedIds: List<String>,
+    onToggle: (Node) -> Unit,
 ) {
     if (node.isLocalProvisioner) {
         // The local node is this phone, so there's nothing to identify.
+        val selected = node.uuid.toString() in selectedIds
         MeshItem(
             modifier = modifier.then(itemModifier),
-            icon = { CircularIcon(imageVector = Icons.Outlined.PhoneAndroid) },
+            icon = {
+                CircularIcon(
+                    imageVector = if (selected) Icons.Outlined.Check else Icons.Outlined.PhoneAndroid
+                )
+            },
             title = node.name,
             subtitle = stringResource(R.string.label_this_phone) + " · " +
                     node.primaryUnicastAddress.address.toHexString(
@@ -179,7 +239,11 @@ private fun SwipeToIdentifyNode(
                             upperCase = true
                         }
                     ),
-            onClick = { navigateToNode(node.uuid) },
+            onClick = {
+                if (selectedIds.isNotEmpty()) onToggle(node) else navigateToNode(node.uuid)
+            },
+            onLongClick = { onToggle(node) },
+            isSelected = selected,
         )
         return
     }
@@ -187,6 +251,8 @@ private fun SwipeToIdentifyNode(
     // Maximum distance the item can be swiped, just enough to reveal the icon.
     val maxOffset = with(LocalDensity.current) { RevealWidth.toPx() }
     var offset by remember { mutableFloatStateOf(0f) }
+    val selectionMode = selectedIds.isNotEmpty()
+    val isSelected = node.uuid.toString() in selectedIds
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -206,6 +272,7 @@ private fun SwipeToIdentifyNode(
                 // draggable must come before offset, otherwise the touch target moves with the
                 // item and the drag deltas are measured against a moving frame.
                 .draggable(
+                    enabled = !selectionMode,
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
                         offset = (offset + delta).coerceIn(-maxOffset, 0f)
@@ -220,7 +287,10 @@ private fun SwipeToIdentifyNode(
                     }
                 )
                 .offset { IntOffset(x = offset.roundToInt(), y = 0) },
-            icon = { CircularIcon(painter = painterResource(R.drawable.ic_mesh)) },
+            icon = {
+                if (isSelected) CircularIcon(imageVector = Icons.Outlined.Check)
+                else CircularIcon(painter = painterResource(R.drawable.ic_mesh))
+            },
             title = node.name,
             subtitle = node.primaryUnicastAddress.address.toHexString(
                 format = HexFormat {
@@ -228,7 +298,64 @@ private fun SwipeToIdentifyNode(
                     upperCase = true
                 }
             ),
-            onClick = { navigateToNode(node.uuid) },
+            onClick = { if (selectionMode) onToggle(node) else navigateToNode(node.uuid) },
+            onLongClick = { onToggle(node) },
+            isSelected = isSelected,
+        )
+    }
+}
+
+/** Asks for the name of the preset and confirms once it has been saved. */
+@Composable
+private fun SavePresetDialogs(
+    nodeName: String?,
+    count: Int,
+    onDismiss: () -> Unit,
+    onSave: (String) -> List<String>,
+) {
+    var name by rememberSaveable(nodeName) { mutableStateOf(nodeName.orEmpty()) }
+    var saved by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    if (saved == null && nodeName == null) {
+        // Several nodes: each is saved under its own name.
+        MeshAlertDialog(
+            onDismissRequest = onDismiss,
+            icon = Icons.Outlined.Tune,
+            iconColor = AlertDialogDefaults.iconContentColor,
+            title = stringResource(R.string.label_save_as_preset),
+            text = stringResource(R.string.label_save_presets_summary, count),
+            confirmButtonText = stringResource(R.string.label_save),
+            onDismissClick = onDismiss,
+            onConfirmClick = { saved = onSave("") }
+        )
+    } else if (saved == null) {
+        MeshAlertDialog(
+            onDismissRequest = onDismiss,
+            icon = Icons.Outlined.Tune,
+            iconColor = AlertDialogDefaults.iconContentColor,
+            title = stringResource(R.string.label_save_as_preset),
+            confirmButtonText = stringResource(R.string.label_save),
+            error = name.isBlank(),
+            onDismissClick = onDismiss,
+            onConfirmClick = { saved = onSave(name) }
+        ) {
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(text = stringResource(R.string.label_preset_name)) },
+                singleLine = true
+            )
+        }
+    } else {
+        MeshAlertDialog(
+            onDismissRequest = onDismiss,
+            icon = Icons.Outlined.Tune,
+            iconColor = AlertDialogDefaults.iconContentColor,
+            title = stringResource(R.string.label_save_as_preset),
+            text = saved?.singleOrNull()?.let { stringResource(R.string.label_preset_saved, it) }
+                ?: stringResource(R.string.label_presets_saved, saved.orEmpty().size),
+            dismissButtonText = null,
+            onConfirmClick = onDismiss
         )
     }
 }
