@@ -1,0 +1,291 @@
+package no.nordicsemi.android.nrfmesh.core.data.preset
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
+import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
+import no.nordicsemi.android.nrfmesh.core.data.configurator.NodeKeyTaskBuilder
+import no.nordicsemi.android.nrfmesh.core.data.configurator.bindTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
+import no.nordicsemi.android.nrfmesh.core.data.configurator.publishTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.subscribeTasks
+import no.nordicsemi.android.nrfmesh.core.data.name
+import no.nordicsemi.kotlin.mesh.core.messages.AcknowledgedConfigMessage
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigBeaconSet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigDefaultTtlSet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigFriendSet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigGattProxySet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigNetKeyAdd
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigNetworkTransmitSet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigRelaySet
+import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
+import no.nordicsemi.kotlin.mesh.core.model.FeatureState
+import no.nordicsemi.kotlin.mesh.core.model.AllNodes
+import no.nordicsemi.kotlin.mesh.core.model.FixedGroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
+import no.nordicsemi.kotlin.mesh.core.model.ModelId
+import no.nordicsemi.kotlin.mesh.core.model.SigModelId
+import no.nordicsemi.kotlin.mesh.core.model.UnassignedAddress
+import no.nordicsemi.kotlin.mesh.core.model.NodeKey
+import no.nordicsemi.kotlin.mesh.core.model.Publish
+import no.nordicsemi.kotlin.mesh.core.model.Group
+import no.nordicsemi.kotlin.mesh.core.model.GroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.HasAddress
+import no.nordicsemi.kotlin.mesh.core.model.MeshAddress
+import no.nordicsemi.kotlin.mesh.core.model.Model
+import no.nordicsemi.kotlin.mesh.core.model.Node
+import no.nordicsemi.kotlin.mesh.core.model.PrimaryGroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.PublicationAddress
+import no.nordicsemi.kotlin.mesh.core.model.SubscriptionAddress
+import no.nordicsemi.kotlin.mesh.core.model.VirtualAddress
+
+/** What a [PresetWarning] is about. */
+enum class PresetWarningSubject { Element, Model, ApplicationKey, NetworkKey, Group }
+
+/**
+ * A part of a preset that cannot be applied to a node.
+ *
+ * @property subject  What the warning is about.
+ * @property message  Description of the problem.
+ */
+data class PresetWarning(val subject: PresetWarningSubject, val message: String)
+
+/**
+ * The result of planning how to apply a [NodePreset] to a node.
+ *
+ * @property tasks          Tasks to execute, in order.
+ * @property createdGroups  Groups that did not exist in the network and were created. The network
+ *                          must be saved if this is not empty.
+ * @property warnings       Parts of the preset that cannot be applied to the node, for example a key
+ *                          that does not exist in the network or a model the node does not have.
+ */
+data class NodePresetPlan(
+    val tasks: List<MeshTask>,
+    val createdGroups: List<Group>,
+    val warnings: List<PresetWarning>,
+)
+
+/**
+ * Plans how to apply this preset to the [node].
+ *
+ * Keys are matched by index, elements by their position and models by their identifiers. What the
+ * node already has is not sent again. Groups that don't exist in the network of the node are
+ * created, with their address as their name. Publications are applied as they are, including the
+ * ones to a unicast address.
+ *
+ * Planning changes the network when groups are created, but sends nothing.
+ */
+fun NodePreset.plan(node: Node): NodePresetPlan {
+    val network = requireNotNull(node.network) { "The node does not belong to a network" }
+    val source = this.node
+    val warnings = mutableListOf<PresetWarning>()
+    val keyBuilder = NodeKeyTaskBuilder(node = node)
+
+    fun appKey(index: Int): ApplicationKey? =
+        network.applicationKeys.firstOrNull { it.index.toInt() == index }.also {
+            if (it == null) warnings += PresetWarning(
+                PresetWarningSubject.ApplicationKey,
+                "Application Key $index does not exist in the network"
+            )
+        }
+
+    // Groups and virtual groups, created when they don't exist.
+    val createdGroups = mutableListOf<Group>()
+    val addresses = source.elements.flatMap { it.models }
+        .flatMap { model -> model.subscribe + listOfNotNull(model.publish?.takeUnless { it.isCanceled }?.address) }
+        .distinct()
+    val groups = addresses.filter { it is GroupAddress || it is VirtualAddress }.mapNotNull { address ->
+        network.groups.firstOrNull { it.address == address }
+            ?: (address as? PrimaryGroupAddress)?.let {
+                Group(_name = it.toPresetAddress(), address = it).also { group ->
+                    runCatching { network.add(group = group) }
+                        .onSuccess { createdGroups += group }
+                        .onFailure {
+                            warnings += PresetWarning(
+                                PresetWarningSubject.Group,
+                                "Could not create group ${group.name}"
+                            )
+                        }
+                }
+            }
+    }
+    fun groupOf(address: HasAddress): Group? = groups.firstOrNull { it.address == address }
+
+    val tasks = mutableListOf<MeshTask>()
+
+    // Keys known to the node. Network Keys without an Application Key are added on their own.
+    val netKeyIndexes = source.netKeys.map { it.index.toInt() }
+    val appKeyIndexes = source.appKeys.map { it.index.toInt() }
+    val netKeys = network.networkKeys.filter { key ->
+        key.index.toInt() in netKeyIndexes && !node.knows(key) &&
+                appKeyIndexes.none { app -> appKey(app)?.boundNetworkKey?.index == key.index }
+    }
+    netKeys.forEach {
+        tasks += ConfigTask(
+            icon = Icons.Outlined.Settings,
+            label = "Add ${it.name} to ${node.name}",
+            message = ConfigNetKeyAdd(key = it),
+            target = node
+        )
+    }
+    netKeyIndexes.filter { index -> network.networkKeys.none { it.index.toInt() == index } }
+        .forEach {
+            warnings += PresetWarning(
+                PresetWarningSubject.NetworkKey,
+                "Network Key $it does not exist in the network"
+            )
+        }
+    tasks += keyBuilder.tasksFor(keys = appKeyIndexes.mapNotNull(::appKey))
+
+    tasks += source.settingsTasks(node = node)
+
+    source.elements.forEachIndexed { index, element ->
+        val target = node.elements.getOrNull(index)
+        if (target == null) {
+            if (element.models.any { it.bind.isNotEmpty() || it.subscribe.isNotEmpty() || it.publish != null }) {
+                warnings += PresetWarning(PresetWarningSubject.Element, "The node has no element $index")
+            }
+            return@forEachIndexed
+        }
+        element.models.forEach modelLoop@{ preset ->
+            if (preset.bind.isEmpty() && preset.subscribe.none { it !is AllNodes } &&
+                preset.publish?.isCanceled != false
+            ) return@modelLoop
+            val model = target.models.firstOrNull { it.modelId.toHex() == preset.modelId.toHex() }
+            if (model == null) {
+                warnings += PresetWarning(
+                    PresetWarningSubject.Model,
+                    "Element $index has no model ${preset.modelId.toHex()}"
+                )
+                return@modelLoop
+            }
+            tasks += model.tasks(
+                node = node,
+                preset = preset,
+                keyBuilder = keyBuilder,
+                appKey = ::appKey,
+                groupOf = ::groupOf,
+                network = network
+            )
+        }
+    }
+    return NodePresetPlan(tasks = tasks, createdGroups = createdGroups, warnings = warnings)
+}
+
+private fun Model.tasks(
+    node: Node,
+    preset: Model,
+    keyBuilder: NodeKeyTaskBuilder,
+    appKey: (Int) -> ApplicationKey?,
+    groupOf: (HasAddress) -> Group?,
+    network: MeshNetwork,
+): List<MeshTask> = buildList {
+    if (supportsApplicationKeyBinding) {
+        val keys = preset.bind.mapNotNull { appKey(it.toInt()) }
+        addAll(bindTasks(node = node, keys = keys, models = listOf(this@tasks), keyTaskBuilder = keyBuilder))
+    }
+    if (supportsModelSubscription) {
+        // Models on the primary element are always subscribed to All Nodes.
+        val addresses = preset.subscribe.filterNot { it is AllNodes }
+        addAll(
+            subscribeTasks(
+                node = node,
+                groups = addresses.mapNotNull { groupOf(it) },
+                fixedGroups = addresses.filterIsInstance<FixedGroupAddress>()
+                    .filter { it is SubscriptionAddress },
+                models = listOf(this@tasks)
+            )
+        )
+    }
+    val publish = preset.publish?.takeUnless { it.isCanceled }
+    if (supportsModelPublication && publish != null) {
+        val key = appKey(publish.index.toInt())
+        if (key != null && this@tasks.publish != publish) {
+            addAll(
+                publishTasks(
+                    node = node,
+                    key = key,
+                    destination = publish.address,
+                    destinationName = describe(publish.address, network),
+                    ttl = publish.ttl,
+                    period = publish.period,
+                    credentials = publish.credentials,
+                    retransmit = publish.retransmit,
+                    models = listOf(this@tasks),
+                    keyTaskBuilder = keyBuilder
+                )
+            )
+        }
+    }
+}
+
+/** Hexadecimal address of a group, or the hexadecimal label of a virtual group. */
+private fun HasAddress.toPresetAddress(): String = when (this) {
+    is VirtualAddress -> uuid.toHexString().uppercase()
+    else -> address.toHexString(format = HexFormat.UpperCase)
+}
+
+private fun ModelId.toHex(): String = when (this) {
+    is SigModelId -> modelIdentifier.toHexString(format = HexFormat.UpperCase)
+    else -> id.toHexString(format = HexFormat.UpperCase)
+}
+
+/** Tasks that change the settings of the [node] that differ from the ones of this node. */
+private fun Node.settingsTasks(node: Node): List<MeshTask> = buildList {
+    fun add(label: String, message: AcknowledgedConfigMessage) {
+        add(ConfigTask(icon = Icons.Outlined.Settings, label = label, message = message, target = node))
+    }
+    defaultTTL?.takeIf { it != node.defaultTTL }?.let {
+        add("Set default TTL to $it", ConfigDefaultTtlSet(ttl = it))
+    }
+    secureNetworkBeacon?.takeIf { it != node.secureNetworkBeacon }?.let {
+        add("${if (it) "Enable" else "Disable"} Secure Network Beacon", ConfigBeaconSet(enable = it))
+    }
+    networkTransmit
+        ?.takeIf { it.count != node.networkTransmit?.count || it.interval != node.networkTransmit?.interval }
+        ?.let {
+            add(
+                "Set network transmit to ${it.count} x ${it.interval} ms",
+                ConfigNetworkTransmitSet(count = it.count, interval = it.interval)
+            )
+        }
+    features.relay?.state?.takeIf { it != FeatureState.Unsupported }?.let { wanted ->
+        val current = node.features.relay?.state
+        val supported = current != null && current != FeatureState.Unsupported
+        val enabled = wanted == FeatureState.Enabled
+        val same = current == wanted && (!enabled ||
+                relayRetransmit?.let { it.count to it.interval } ==
+                node.relayRetransmit?.let { it.count to it.interval })
+        if (supported && !same) {
+            val retransmit = relayRetransmit
+            if (enabled && retransmit != null) {
+                add(
+                    "Enable relay with ${retransmit.count} x ${retransmit.interval} ms",
+                    ConfigRelaySet(count = retransmit.count, interval = retransmit.interval)
+                )
+            } else add("Disable relay", ConfigRelaySet())
+        }
+    }
+    features.proxy?.state.toEnabled()
+        ?.takeIf { node.features.proxy?.state.canChangeTo(it) }?.let {
+            add("${if (it) "Enable" else "Disable"} GATT Proxy", ConfigGattProxySet(enable = it))
+        }
+    features.friend?.state.toEnabled()
+        ?.takeIf { node.features.friend?.state.canChangeTo(it) }?.let {
+            add("${if (it) "Enable" else "Disable"} Friend", ConfigFriendSet(enable = it))
+        }
+}
+
+/** True if enabled, false if disabled and null if it is not supported or not known. */
+private fun FeatureState?.toEnabled(): Boolean? = when (this) {
+    FeatureState.Enabled -> true
+    FeatureState.Disabled -> false
+    else -> null
+}
+
+/** True if the feature is supported and not already in the requested state. */
+private fun FeatureState?.canChangeTo(enabled: Boolean) = when (this) {
+    null, FeatureState.Unsupported -> false
+    FeatureState.Enabled -> !enabled
+    FeatureState.Disabled -> enabled
+}
