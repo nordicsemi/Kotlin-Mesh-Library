@@ -40,6 +40,9 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -265,11 +268,27 @@ private fun NetworkContent(
             ),
             snackbarHost = { SnackbarHost(hostState = appState.snackbarHostState) },
             topBar = {
+                // While nodes are selected the app bar shows how many, and an X to clear them.
+                val selectedCount = appState.selectedNodeIds.size
+                val selecting = selectedCount > 0 && appState.navigationState.currentKey is NodesKey
                 NordicAppBar(
-                    title = { Text(text = topAppBarTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    backButtonIcon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    showBackButton = appState.showBackButton,
+                    title = {
+                        Text(
+                            text = if (selecting) {
+                                stringResource(R.string.label_nodes_selected, selectedCount)
+                            } else topAppBarTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    backButtonIcon = if (selecting) Icons.Outlined.Close
+                    else Icons.AutoMirrored.Outlined.ArrowBack,
+                    showBackButton = selecting || appState.showBackButton,
                     onNavigationButtonClick = {
+                        if (selecting) {
+                            appState.selectedNodeIds = emptyList()
+                            return@NordicAppBar
+                        }
                         // TODO to be clarified as of now uses the back button behaviour from tbe
                         //  NavDisplay's NavigationBackHandler
                         // If `enabled` becomes stale (e.g., it was set to false but a gesture was
@@ -279,7 +298,7 @@ private fun NetworkContent(
                         repeat(entries.size - scene.previousEntries.size) { navigator.goBack() }
                     },
                     actions = {
-                        if (appState.navigationState.currentKey is NodesKey) {
+                        if (appState.navigationState.currentKey is NodesKey && !selecting) {
                             TextButton(
                                 onClick = dropUnlessResumed {
                                     navigator.navigate(key = FirmwareUpdateKey)
