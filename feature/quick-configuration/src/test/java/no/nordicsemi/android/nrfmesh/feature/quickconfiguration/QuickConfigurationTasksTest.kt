@@ -1,5 +1,9 @@
 package no.nordicsemi.android.nrfmesh.feature.quickconfiguration
 
+import no.nordicsemi.android.nrfmesh.core.data.configurator.bindTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.subscribeTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.publishTasks
+import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
