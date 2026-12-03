@@ -191,8 +191,12 @@ private fun Model.tasks(
     network: MeshNetwork,
     subscribed: MutableList<Pair<Model, HasAddress>>,
 ): List<MeshTask> = buildList {
+    val publish = preset.publish?.takeUnless { it.isCanceled }
+    val publishKey = publish?.let { appKey(it.index.toInt()) }
+        ?.takeIf { supportsModelPublication && this@tasks.publish != publish }
     if (supportsApplicationKeyBinding) {
-        val keys = preset.bind.mapNotNull { appKey(it.toInt()) }
+        // Setting the publication binds its key to the model, so it is not bound twice.
+        val keys = preset.bind.mapNotNull { appKey(it.toInt()) }.filter { it != publishKey }
         addAll(bindTasks(node = node, keys = keys, models = listOf(this@tasks), keyTaskBuilder = keyBuilder))
     }
     if (supportsModelSubscription) {
@@ -227,25 +231,21 @@ private fun Model.tasks(
             )
         }
     }
-    val publish = preset.publish?.takeUnless { it.isCanceled }
-    if (supportsModelPublication && publish != null) {
-        val key = appKey(publish.index.toInt())
-        if (key != null && this@tasks.publish != publish) {
-            addAll(
-                publishTasks(
-                    node = node,
-                    key = key,
-                    destination = publish.address,
-                    destinationName = describe(publish.address, network),
-                    ttl = publish.ttl,
-                    period = publish.period,
-                    credentials = publish.credentials,
-                    retransmit = publish.retransmit,
-                    models = listOf(this@tasks),
-                    keyTaskBuilder = keyBuilder
-                )
+    if (publish != null && publishKey != null) {
+        addAll(
+            publishTasks(
+                node = node,
+                key = publishKey,
+                destination = publish.address,
+                destinationName = describe(publish.address, network),
+                ttl = publish.ttl,
+                period = publish.period,
+                credentials = publish.credentials,
+                retransmit = publish.retransmit,
+                models = listOf(this@tasks),
+                keyTaskBuilder = keyBuilder
             )
-        }
+        )
     }
 }
 
