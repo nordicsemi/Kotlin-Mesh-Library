@@ -50,7 +50,6 @@
     <string name="label_scenes">Scenes</string>
     <string name="label_settings">Settings</string>
     <string name="label_proxy">Proxy</string>
-    <string name="label_clear_presets">Clear presets</string>
     <string name="label_presets">Presets</string>
     <string name="label_iv_index">IV Index</string>
     <string name="label_app_welcome_rationale">nRF Mesh allows provisioning, configuring and controlling Bluetooth Mesh devices.</string>

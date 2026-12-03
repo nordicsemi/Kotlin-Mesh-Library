@@ -23,6 +23,11 @@ class PresetsViewModel @Inject internal constructor(
     /** The saved presets, the most recently saved first. */
     val presets: StateFlow<List<NodePreset>> = _presets.asStateFlow()
 
+    private val _defaults = MutableStateFlow<List<NodePreset>>(emptyList())
+
+    /** The presets that come with the app. */
+    val defaults: StateFlow<List<NodePreset>> = _defaults.asStateFlow()
+
     init {
         refresh()
     }
@@ -30,14 +35,18 @@ class PresetsViewModel @Inject internal constructor(
     /** Reads the presets again, as they may have been saved since. */
     fun refresh() {
         viewModelScope.launch {
-            _presets.value = withContext(Dispatchers.IO) { presetStore.presets() }
+            withContext(Dispatchers.IO) { presetStore.defaultPresets() to presetStore.presets() }
+                .let { (defaults, presets) ->
+                    _defaults.value = defaults
+                    _presets.value = presets
+                }
         }
     }
 
-    /** Deletes all the presets. */
-    fun clear() {
+    /** Deletes the [preset] and reads the presets again. */
+    fun delete(preset: NodePreset) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { presetStore.clear() }
+            withContext(Dispatchers.IO) { presetStore.delete(preset.id) }
             refresh()
         }
     }

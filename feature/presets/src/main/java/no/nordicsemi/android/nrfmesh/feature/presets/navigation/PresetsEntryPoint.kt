@@ -25,16 +25,13 @@ fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState) {
     ) {
         val viewModel = hiltViewModel<PresetsViewModel>()
         val presets by viewModel.presets.collectAsStateWithLifecycle()
-        appState.hasPresets = presets.isNotEmpty()
+        val defaults by viewModel.defaults.collectAsStateWithLifecycle()
         PresetsScreen(
             presets = presets,
+            defaults = defaults,
+            snackbarHostState = appState.snackbarHostState,
             refresh = viewModel::refresh,
-            showClearDialog = appState.clearPresetsRequested,
-            onClearConfirmed = {
-                appState.clearPresetsRequested = false
-                viewModel.clear()
-            },
-            onClearDismissed = { appState.clearPresetsRequested = false }
+            onDelete = viewModel::delete
         )
     }
 }
