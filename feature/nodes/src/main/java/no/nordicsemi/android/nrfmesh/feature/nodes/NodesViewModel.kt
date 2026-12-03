@@ -2,7 +2,9 @@ package no.nordicsemi.android.nrfmesh.feature.nodes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,12 +16,14 @@ import kotlinx.coroutines.flow.update
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import no.nordicsemi.kotlin.mesh.core.model.Node
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
 internal class NodesViewModel @Inject internal constructor(
     private val repository: CoreDataRepository,
     private val presetStore: NodePresetStore,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(value = NodesScreenUiState())
     val uiState: StateFlow<NodesScreenUiState> = _uiState.stateIn(
@@ -55,6 +59,30 @@ internal class NodesViewModel @Inject internal constructor(
             node = node,
             name = name.trim().takeIf { nodes.size == 1 }.orEmpty().ifBlank { node.name }
         ).name
+    }
+
+    /**
+     * Writes the configuration of each of the [nodes] to a file that can be shared. The files do
+     * not hold the device keys.
+     */
+    internal fun onShare(nodes: List<Node>): List<File> {
+        val directory = File(context.cacheDir, "shared").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        return nodes.mapIndexed { index, node ->
+            val name = node.name.map { if (it.isLetterOrDigit() || it in " -_()") it else '_' }
+                .joinToString("").trim().ifBlank { "Node" }
+            // The index keeps the files of the nodes with the same name apart.
+            File(directory, "$name ${index + 1}.json").apply { writeText(presetStore.export(node)) }
+        }
+    }
+
+    /** Removes the [nodes] from the network. */
+    internal fun onRemove(nodes: List<Node>) {
+        val network = repository.meshNetwork ?: return
+        nodes.forEach { network.remove(node = it) }
+        repository.save()
     }
 }
 
