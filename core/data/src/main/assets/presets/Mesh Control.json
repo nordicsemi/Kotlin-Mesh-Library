@@ -1,6 +1,6 @@
 {
   "UUID": "6F1F0C6A-5A3B-4E0B-9C57-1E0A5D3B7A02",
-  "name": "Mesh Light Control",
+  "name": "Mesh Control",
   "unicastAddress": "0001",
   "security": "secure",
   "cid": "0059",

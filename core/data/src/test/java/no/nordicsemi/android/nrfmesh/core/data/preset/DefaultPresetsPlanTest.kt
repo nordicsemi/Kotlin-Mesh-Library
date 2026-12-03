@@ -67,7 +67,7 @@ class DefaultPresetsPlanTest {
 
     @Test
     fun lightControlPublishesEachClientToTheGroupWithKeyOne() {
-        val (plan, tasks) = tasks("Mesh Light Control")
+        val (plan, tasks) = tasks("Mesh Control")
         assertTrue(plan.warnings.isEmpty(), plan.warnings.toString())
         // The node does not know the key, so it is sent once before it is bound.
         assertEquals(1, tasks.count { it.message is ConfigAppKeyAdd })
@@ -83,27 +83,24 @@ class DefaultPresetsPlanTest {
 
     @Test
     fun lightFixtureBindsItsModelsAndSubscribesToTheGroup() {
-        val (plan, tasks) = tasks("Mesh Light Fixture")
+        val (plan, tasks) = tasks("Mesh Light")
         assertTrue(plan.warnings.isEmpty(), plan.warnings.toString())
-        val expectedBinds = preset("Mesh Light Fixture").node.elements.flatMap { it.models }
+        val expectedBinds = preset("Mesh Light").node.elements.flatMap { it.models }
             .count { it.bind.isNotEmpty() }
         assertEquals(expectedBinds, tasks.count { it.message is ConfigModelAppBind })
         val subscriptions = tasks.filter { it.message is ConfigModelSubscriptionAdd }
         assertTrue(subscriptions.isNotEmpty())
         assertTrue(subscriptions.all { (it.message as ConfigModelSubscriptionAdd).address == group })
-        // A model that shares its subscription list with one that is subscribed is not sent again.
-        val sent = subscriptions.count { it.alreadyApplied == null }
-        val inherited = subscriptions.count { it.alreadyApplied != null }
-        assertTrue(sent >= 1, "sent $sent, inherited $inherited")
-        assertEquals(2, sent + inherited)
+        // Each of the four Generic OnOff Servers is subscribed.
+        assertEquals(4, subscriptions.count { it.alreadyApplied == null })
         assertEquals(listOf("C000"), plan.createdGroups.map { it.name })
     }
 
     @Test
     fun applyingThePresetsTwiceCreatesTheGroupOnlyOnce() {
-        val first = preset("Mesh Light Control").plan(blankNode("Mesh Light Control"))
+        val first = preset("Mesh Control").plan(blankNode("Mesh Control"))
         assertEquals(1, first.createdGroups.size)
-        val second = preset("Mesh Light Fixture").plan(blankNode("Mesh Light Fixture"))
+        val second = preset("Mesh Light").plan(blankNode("Mesh Light"))
         assertTrue(second.createdGroups.isEmpty(), second.createdGroups.toString())
     }
 }
