@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -88,6 +90,7 @@ import androidx.compose.material.icons.outlined.Check
 import no.nordicsemi.android.nrfmesh.core.ui.errorColor
 import no.nordicsemi.android.nrfmesh.core.ui.successColor
 import no.nordicsemi.android.nrfmesh.core.ui.warningColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -114,6 +117,7 @@ import no.nordicsemi.kotlin.mesh.core.model.PublishPeriod
 import no.nordicsemi.kotlin.mesh.core.model.Retransmit
 import no.nordicsemi.kotlin.mesh.core.model.Group
 import no.nordicsemi.kotlin.mesh.core.model.Model
+import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,6 +126,8 @@ internal fun QuickConfigurationScreen(
     uiState: QuickConfigurationUiState,
     onModeSelected: (QuickConfigurationMode) -> Unit,
     onPresetSelected: (NodePreset) -> Unit,
+    onPresetSourceChanged: (PresetSource) -> Unit,
+    onSourceNodeSelected: (Node) -> Unit,
     onKeyToggled: (ApplicationKey) -> Unit,
     onGroupToggled: (Group) -> Unit,
     onFixedGroupToggled: (FixedGroupAddress) -> Unit,
@@ -151,6 +157,7 @@ internal fun QuickConfigurationScreen(
             uiState.tasks.none { it.status is TaskStatus.Idle || it.status is TaskStatus.InProgress })
     val canRetry = isCompleted && uiState.tasks.any { it.status !is TaskStatus.Completed }
     val canProceed = when (currentStep) {
+        QuickConfigurationStep.Type -> false
         QuickConfigurationStep.Selection -> uiState.hasSelection
         QuickConfigurationStep.Models -> uiState.selectedModels.isNotEmpty()
         QuickConfigurationStep.Configuration -> false
@@ -160,8 +167,8 @@ internal fun QuickConfigurationScreen(
     // configuration cannot be interrupted by accident.
     BackHandler {
         when (currentStep) {
-            QuickConfigurationStep.Selection -> onClose()
-            QuickConfigurationStep.Models -> scope.launch {
+            QuickConfigurationStep.Type -> onClose()
+            QuickConfigurationStep.Selection, QuickConfigurationStep.Models -> scope.launch {
                 pagerState.requestScrollToPage(page = pagerState.currentPage - 1)
             }
 
@@ -183,14 +190,19 @@ internal fun QuickConfigurationScreen(
             NordicAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.label_quick_configuration),
+                        // Once the type is chosen, the title tells which one is being configured.
+                        text = stringResource(
+                            if (currentStep == QuickConfigurationStep.Type ||
+                                currentStep == QuickConfigurationStep.Configuration
+                            ) R.string.label_quick_configuration else uiState.mode.label()
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 },
                 showBackButton = true,
                 backButtonIcon = Icons.Outlined.Close,
-                onNavigationButtonClick = onClose,
+                onNavigationButtonClick = onClose
             )
         }
     ) { paddingValues ->
@@ -217,14 +229,25 @@ internal fun QuickConfigurationScreen(
                             .weight(weight = 1f)
                             .fillMaxWidth()
                             .onSizeChanged { viewportHeight = it.height }
-                            .verticalScroll(state = scrollState),
+                            .verticalScroll(state = scrollState)
+                            .padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(space = 8.dp)
                     ) {
                         when (step) {
+                            QuickConfigurationStep.Type -> TypePage(
+                                onSelected = { mode ->
+                                    onModeSelected(mode)
+                                    scope.launch {
+                                        pagerState.requestScrollToPage(page = pagerState.currentPage + 1)
+                                    }
+                                }
+                            )
+
                             QuickConfigurationStep.Selection -> SelectionPage(
                                 uiState = uiState,
-                                onModeSelected = onModeSelected,
                                 onPresetSelected = onPresetSelected,
+                                onPresetSourceChanged = onPresetSourceChanged,
+                                onSourceNodeSelected = onSourceNodeSelected,
                                 onKeyToggled = onKeyToggled,
                                 onGroupToggled = onGroupToggled,
                                 onFixedGroupToggled = onFixedGroupToggled,
@@ -254,7 +277,8 @@ internal fun QuickConfigurationScreen(
                             )
                         }
                     }
-                    Row(
+                    // Choosing the type goes to the next step, so there is nothing to press.
+                    if (step != QuickConfigurationStep.Type) Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 16.dp),
@@ -293,7 +317,6 @@ internal fun QuickConfigurationScreen(
                             ButtonRow(
                                 text = stringResource(R.string.label_back),
                                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                enabled = currentStep != QuickConfigurationStep.Selection,
                                 onClick = dropUnlessResumed {
                                     scope.launch {
                                         pagerState.requestScrollToPage(page = pagerState.currentPage - 1)
@@ -359,8 +382,9 @@ private fun RowScope.ButtonRow(
 @Composable
 private fun SelectionPage(
     uiState: QuickConfigurationUiState,
-    onModeSelected: (QuickConfigurationMode) -> Unit,
     onPresetSelected: (NodePreset) -> Unit,
+    onPresetSourceChanged: (PresetSource) -> Unit,
+    onSourceNodeSelected: (Node) -> Unit,
     onKeyToggled: (ApplicationKey) -> Unit,
     onGroupToggled: (Group) -> Unit,
     onFixedGroupToggled: (FixedGroupAddress) -> Unit,
@@ -376,85 +400,56 @@ private fun SelectionPage(
     onAddKeyClicked: () -> Unit,
     onAddGroupClicked: () -> Unit,
 ) {
-    var isInfoDialogVisible by rememberSaveable { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ModeSelector(
-            modifier = Modifier.weight(weight = 1f),
-            mode = uiState.mode,
-            onModeChanged = onModeSelected
-        )
-        MeshIconButton(
-            buttonIcon = Icons.Outlined.Info,
-            onClick = { isInfoDialogVisible = true }
-        )
-    }
-    if (isInfoDialogVisible) {
-        // The mode selected in the dialog is only used to read about the modes, it doesn't
-        // change the mode selected on the screen.
-        var infoMode by rememberSaveable { mutableStateOf(uiState.mode) }
-        MeshAlertDialog(
-            onDismissRequest = { isInfoDialogVisible = false },
-            confirmButtonText = stringResource(R.string.label_close),
-            onConfirmClick = { isInfoDialogVisible = false },
-            dismissButtonText = null,
-            icon = Icons.Outlined.Info,
-            iconColor = AlertDialogDefaults.iconContentColor
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(space = 16.dp)) {
-                ModeSelector(
-                    modifier = Modifier.fillMaxWidth(),
-                    mode = infoMode,
-                    onModeChanged = { infoMode = it },
-                    showIcons = false
-                )
-                // All the texts are laid out on top of each other, so the dialog is as tall as the
-                // longest one and doesn't resize when switching between the modes.
-                Box {
-                    QuickConfigurationMode.entries.forEach { entry ->
-                        val isSelected = entry == infoMode
-                        Text(
-                            modifier = Modifier
-                                .alpha(alpha = if (isSelected) 1f else 0f)
-                                .then(if (isSelected) Modifier else Modifier.clearAndSetSemantics {}),
-                            text = stringResource(entry.description())
+    when (uiState.mode) {
+        QuickConfigurationMode.Preset -> {
+            PresetSourceSelector(
+                modifier = Modifier.fillMaxWidth(),
+                source = uiState.presetSource,
+                onSourceChanged = onPresetSourceChanged
+            )
+            when (uiState.presetSource) {
+                PresetSource.Saved -> {
+                    if (uiState.presets.isEmpty()) {
+                        MeshNoItemsAvailable(
+                            modifier = Modifier.fillMaxWidth(),
+                            imageVector = Icons.Outlined.Tune,
+                            title = stringResource(R.string.label_no_presets)
+                        )
+                    }
+                    uiState.presets.forEach { preset ->
+                        PresetRow(
+                            icon = Icons.Outlined.Tune,
+                            title = preset.name,
+                            subtitle = null,
+                            elements = preset.elementCount,
+                            models = preset.modelCount,
+                            selected = preset.id == uiState.selectedPreset?.id,
+                            onClick = { onPresetSelected(preset) }
                         )
                     }
                 }
-            }
-        }
-    }
-    when (uiState.mode) {
-        QuickConfigurationMode.Preset -> {
-            SectionTitle(title = stringResource(R.string.label_presets))
-            if (uiState.presets.isEmpty()) {
-                MeshNoItemsAvailable(
-                    modifier = Modifier.fillMaxWidth(),
-                    imageVector = Icons.Outlined.Tune,
-                    title = stringResource(R.string.label_no_presets)
-                )
-            }
-            uiState.presets.forEach { preset ->
-                ElevatedCardItem(
-                    imageVector = Icons.Outlined.Tune,
-                    title = preset.name,
-                    subtitle = stringResource(
-                        R.string.label_preset_summary,
-                        preset.configuredModels
-                    ),
-                    onClick = { onPresetSelected(preset) },
-                    titleAction = {
-                        RadioButton(
-                            modifier = Modifier.padding(end = 16.dp),
-                            selected = preset.id == uiState.selectedPreset?.id,
-                            onClick = null
+
+                PresetSource.Nodes -> {
+                    if (uiState.sourceNodes.isEmpty()) {
+                        MeshNoItemsAvailable(
+                            modifier = Modifier.fillMaxWidth(),
+                            imageVector = Icons.Outlined.DeviceHub,
+                            title = stringResource(R.string.label_no_nodes)
                         )
                     }
-                )
+                    uiState.sourceNodes.forEach { node ->
+                        PresetRow(
+                            icon = Icons.Outlined.DeviceHub,
+                            title = node.name,
+                            subtitle = "0x" + node.primaryUnicastAddress.address
+                                .toHexString(format = HexFormat.UpperCase),
+                            elements = node.elements.size,
+                            models = node.elements.sumOf { it.models.size },
+                            selected = node.uuid.toString() == uiState.selectedPreset?.id,
+                            onClick = { onSourceNodeSelected(node) }
+                        )
+                    }
+                }
             }
         }
 
@@ -505,7 +500,8 @@ private fun SelectionPage(
                 title = stringResource(R.string.label_fixed_groups),
                 allSelected = uiState.selectedFixedGroups.size == uiState.fixedGroups.size,
                 enabled = uiState.fixedGroups.isNotEmpty(),
-                onSelectAllClicked = onAllFixedGroupsToggled
+                onSelectAllClicked = onAllFixedGroupsToggled,
+                showAdd = false
             )
             uiState.fixedGroups.forEach { address ->
                 ElevatedCardItem(
@@ -525,17 +521,13 @@ private fun SelectionPage(
         }
 
         QuickConfigurationMode.Publish -> {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SectionTitle(
-                    modifier = Modifier.weight(weight = 1f),
-                    title = stringResource(R.string.label_application_key)
-                )
-                MeshIconButton(buttonIcon = Icons.Outlined.Add, onClick = onAddKeyClicked)
-            }
+            SelectableHeader(
+                title = stringResource(R.string.label_application_key),
+                allSelected = false,
+                enabled = false,
+                onSelectAllClicked = {},
+                onAddClicked = onAddKeyClicked
+            )
             if (uiState.applicationKeys.isEmpty()) NoKeys()
             // The shared publication controls add their own horizontal padding.
             Box(modifier = Modifier.widenBy(32.dp)) {
@@ -717,44 +709,85 @@ private fun ConfigurationPage(
     }
 }
 
-/** Segmented buttons to select one of the [QuickConfigurationMode]s. */
+/** Segmented buttons to choose between the saved presets and the configuration of other nodes. */
 @Composable
-private fun ModeSelector(
-    mode: QuickConfigurationMode,
-    onModeChanged: (QuickConfigurationMode) -> Unit,
+private fun PresetSourceSelector(
+    source: PresetSource,
+    onSourceChanged: (PresetSource) -> Unit,
     modifier: Modifier = Modifier,
-    showIcons: Boolean = true,
 ) {
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        QuickConfigurationMode.entries.forEachIndexed { index, entry ->
+        PresetSource.entries.forEachIndexed { index, entry ->
             SegmentedButton(
-                modifier = Modifier.defaultMinSize(minWidth = 60.dp),
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
-                    count = QuickConfigurationMode.entries.size
+                    count = PresetSource.entries.size
                 ),
-                onClick = { onModeChanged(entry) },
-                selected = entry == mode,
-                icon = {
-                    if (showIcons) {
-                        SegmentedButtonDefaults.Icon(active = entry == mode) {
-                            Icon(
-                                imageVector = entry.icon(),
-                                contentDescription = null,
-                                modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                            )
-                        }
-                    }
-                },
+                onClick = { onSourceChanged(entry) },
+                selected = entry == source,
                 label = {
                     Text(
-                        text = stringResource(entry.label()),
+                        text = stringResource(
+                            when (entry) {
+                                PresetSource.Saved -> R.string.label_presets
+                                PresetSource.Nodes -> R.string.label_apply_from_nodes
+                            }
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             )
         }
+    }
+}
+
+/** A saved preset or a node that can be selected, with how many elements and models it has. */
+@Composable
+private fun PresetRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    elements: Int,
+    models: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val summary = stringResource(
+        R.string.label_preset_summary,
+        pluralStringResource(R.plurals.label_preset_count_elements, elements, elements),
+        pluralStringResource(R.plurals.label_preset_count_models, models, models)
+    )
+    ElevatedCardItem(
+        imageVector = icon,
+        title = title,
+        subtitle = if (subtitle == null) summary else "$subtitle\n$summary",
+        onClick = onClick,
+        titleAction = {
+            RadioButton(
+                modifier = Modifier.padding(end = 16.dp),
+                selected = selected,
+                onClick = null
+            )
+        }
+    )
+}
+
+/** The first page, where the type of the configuration to apply is chosen. */
+@Composable
+private fun TypePage(onSelected: (QuickConfigurationMode) -> Unit) {
+    Text(
+        modifier = Modifier.padding(vertical = 8.dp),
+        text = stringResource(R.string.label_choose_configuration),
+        style = MaterialTheme.typography.bodyLarge
+    )
+    QuickConfigurationMode.entries.forEach { mode ->
+        ElevatedCardItem(
+            imageVector = mode.icon(),
+            title = stringResource(mode.label()),
+            subtitle = stringResource(mode.description()),
+            onClick = { onSelected(mode) }
+        )
     }
 }
 
@@ -776,8 +809,8 @@ private fun QuickConfigurationMode.icon(): ImageVector = when (this) {
 private fun QuickConfigurationMode.label(): Int = when (this) {
     QuickConfigurationMode.Bind -> R.string.label_bind
     QuickConfigurationMode.Subscribe -> R.string.label_subscribe
-    QuickConfigurationMode.Publish -> R.string.label_publication
-    QuickConfigurationMode.Preset -> R.string.label_preset
+    QuickConfigurationMode.Publish -> R.string.label_publish
+    QuickConfigurationMode.Preset -> R.string.label_presets
 }
 
 private fun QuickConfigurationMode.description(): Int = when (this) {
@@ -810,6 +843,8 @@ private fun SelectableHeader(
     allSelected: Boolean,
     enabled: Boolean,
     onSelectAllClicked: () -> Unit,
+    showAdd: Boolean = true,
+    showSelectAll: Boolean = true,
     onAddClicked: (() -> Unit)? = null,
 ) {
     Row(
@@ -818,10 +853,14 @@ private fun SelectableHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SectionTitle(modifier = Modifier.weight(weight = 1f), title = title)
-        onAddClicked?.let {
-            MeshIconButton(buttonIcon = Icons.Outlined.Add, onClick = it)
-        }
-        MeshIconButton(
+        // The add icon is shown on all the headers that can add something, and is disabled where
+        // adding doesn't apply to the mode, so the header doesn't change between the modes.
+        if (showAdd) MeshIconButton(
+            buttonIcon = Icons.Outlined.Add,
+            onClick = { onAddClicked?.invoke() },
+            enabled = onAddClicked != null
+        )
+        if (showSelectAll) MeshIconButton(
             buttonIcon = when (allSelected) {
                 true -> Icons.Outlined.CheckBox
                 false -> Icons.Outlined.CheckBoxOutlineBlank

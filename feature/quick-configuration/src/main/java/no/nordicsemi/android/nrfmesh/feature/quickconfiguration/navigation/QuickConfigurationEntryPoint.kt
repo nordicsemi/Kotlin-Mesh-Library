@@ -34,6 +34,8 @@ fun EntryProviderScope<NavKey>.quickConfigurationEntry(onFinished: () -> Unit) {
             uiState = uiState,
             onModeSelected = viewModel::onModeSelected,
             onPresetSelected = viewModel::onPresetSelected,
+            onPresetSourceChanged = viewModel::onPresetSourceChanged,
+            onSourceNodeSelected = viewModel::onSourceNodeSelected,
             onKeyToggled = viewModel::onKeyToggled,
             onGroupToggled = viewModel::onGroupToggled,
             onFixedGroupToggled = viewModel::onFixedGroupToggled,

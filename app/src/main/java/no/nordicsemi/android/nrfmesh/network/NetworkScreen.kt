@@ -41,6 +41,7 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -89,6 +90,7 @@ import no.nordicsemi.android.nrfmesh.feature.export.navigation.exportEntry
 import no.nordicsemi.android.nrfmesh.feature.groups.navigation.groupsEntry
 import no.nordicsemi.android.nrfmesh.feature.localnode.navigation.localNodeEntry
 import no.nordicsemi.android.nrfmesh.feature.nodes.navigation.nodesEntry
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioning.navigation.provisioningEntry
 import no.nordicsemi.android.nrfmesh.feature.proxy.navigation.proxyEntry
 import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.QuickConfigurationKey
@@ -335,6 +337,17 @@ private fun NetworkContent(
                                     showResetNetworkDialog = true
                                 }
                             )
+                        }
+                        if (appState.navigationState.currentKey is PresetsContentKey) {
+                            IconButton(
+                                enabled = appState.hasPresets,
+                                onClick = { appState.clearPresetsRequested = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = stringResource(R.string.label_clear_presets)
+                                )
+                            }
                         }
                         // On Node screen, show items for Identify and Configure.
                         val nodeUuid =

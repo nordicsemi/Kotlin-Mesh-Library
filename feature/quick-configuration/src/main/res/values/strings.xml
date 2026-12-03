@@ -14,7 +14,10 @@
     <string name="label_fixed_groups">Fixed Groups</string>
     <string name="label_destination">Destination</string>
     <string name="label_models">Models</string>
+    <string name="label_info">Info</string>
+    <string name="label_choose_configuration">Select the type of configuration to apply to the node.</string>
     <string name="label_bind">Bind</string>
+    <string name="label_publish">Publish</string>
     <string name="label_publication">Publication</string>
     <string name="label_close">Close</string>
     <string name="label_back">Back</string>
@@ -31,10 +34,19 @@
     <string name="label_model_already_subscribed">%1$s is already subscribed to %2$s.</string>
     <string name="label_element">Element %1$d</string>
     <string name="label_element_with_address">%1$s (%2$s)</string>
-    <string name="label_preset">Preset</string>
     <string name="label_presets">Presets</string>
     <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node, and only what the node does not have already is sent. Groups that don\'t exist in the network are created.</string>
+    <string name="label_apply_from_nodes">Apply from Nodes</string>
+    <string name="label_no_nodes">No other nodes with a known configuration.</string>
     <string name="label_no_presets">No presets saved.</string>
-    <string name="label_preset_summary">%1$d configured models</string>
+    <plurals name="label_preset_count_elements">
+        <item quantity="one">%d element</item>
+        <item quantity="other">%d elements</item>
+    </plurals>
+    <plurals name="label_preset_count_models">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="label_preset_summary">%1$s, %2$s</string>
     <string name="label_preset_no_configuration_required">The node is already configured as in the preset.</string>
 </resources>

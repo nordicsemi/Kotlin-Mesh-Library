@@ -13,16 +13,19 @@ import no.nordicsemi.kotlin.mesh.core.model.Node
  *
  * @property id    Identifier of the preset, which is the name of its file.
  * @property node  The node the preset was saved from. It does not belong to a network.
+ * @property savedAt  When the preset was saved, in milliseconds since the epoch, or 0 if unknown.
  */
-data class NodePreset(val id: String, val node: Node) {
+data class NodePreset(val id: String, val node: Node, val savedAt: Long = 0L) {
 
     /** Name of the preset. */
     val name: String
         get() = node.name
 
-    /** Number of models with a binding, subscription or publication. */
-    val configuredModels: Int
-        get() = node.elements.sumOf { element ->
-            element.models.count { it.bind.isNotEmpty() || it.subscribe.isNotEmpty() || it.publish != null }
-        }
+    /** Number of elements in the preset. */
+    val elementCount: Int
+        get() = node.elements.size
+
+    /** Number of models in all the elements of the preset. */
+    val modelCount: Int
+        get() = node.elements.sumOf { it.models.size }
 }

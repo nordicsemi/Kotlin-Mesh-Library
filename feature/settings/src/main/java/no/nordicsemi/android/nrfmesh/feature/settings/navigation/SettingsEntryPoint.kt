@@ -27,6 +27,8 @@ import no.nordicsemi.android.nrfmesh.feature.ivindex.navigation.IvIndexContentKe
 import no.nordicsemi.android.nrfmesh.feature.ivindex.navigation.ivIndexEntry
 import no.nordicsemi.android.nrfmesh.feature.network.keys.navigation.NetworkKeysContentKey
 import no.nordicsemi.android.nrfmesh.feature.network.keys.navigation.networkKeysEntry
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.presetsEntry
 import no.nordicsemi.android.nrfmesh.feature.provisioners.navigation.ProvisionersContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.navigation.provisionersEntry
 import no.nordicsemi.android.nrfmesh.feature.scenes.navigation.ScenesContentKey
@@ -90,6 +92,10 @@ fun EntryProviderScope<NavKey>.settingsEntry(appState: AppState, navigator: Navi
                 viewModel.onItemSelected(ClickableSetting.IV_INDEX)
                 navigator.navigateFrom(parent = key, key = IvIndexContentKey)
             },
+            navigateToPresets = {
+                viewModel.onItemSelected(ClickableSetting.PRESETS)
+                navigator.navigateFrom(parent = key, key = PresetsContentKey)
+            },
             navigateToDeveloperSettings = {
                 viewModel.onItemSelected(ClickableSetting.DEVELOPER_SETTINGS)
                 navigator.navigateFrom(parent = key, key = DeveloperSettingsContentKey)
@@ -101,5 +107,6 @@ fun EntryProviderScope<NavKey>.settingsEntry(appState: AppState, navigator: Navi
     applicationKeysEntry(appState = appState, navigator = navigator)
     scenesEntry(appState = appState, navigator = navigator)
     ivIndexEntry()
+    presetsEntry(appState = appState)
     developerSettingsEntry(appState = appState)
 }

@@ -25,9 +25,23 @@ class MediaStorePresetStorage(private val resolver: ContentResolver) : PresetSto
         cursor.getString(nameColumn).removeSuffix(".$EXTENSION")
     }
 
+    override fun files() = query { cursor, nameColumn, idColumn ->
+        val uri = ContentUris.withAppendedId(collection, cursor.getLong(idColumn))
+        PresetFile(
+            id = cursor.getString(nameColumn).removeSuffix(".$EXTENSION"),
+            savedAt = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)) * 1000
+        ) { resolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }
+    }
+
     override fun read(id: String) = uri(id)?.let { uri ->
         resolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
     }
+
+    override fun savedAt(id: String) = query { cursor, nameColumn, _ ->
+        cursor.getString(nameColumn) to cursor.getLong(
+            cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+        ) * 1000
+    }.firstOrNull { it.first == "$id.$EXTENSION" }?.second ?: 0L
 
     override fun write(id: String, content: String) {
         val values = ContentValues().apply {
@@ -63,7 +77,11 @@ class MediaStorePresetStorage(private val resolver: ContentResolver) : PresetSto
         val result = mutableListOf<T>()
         resolver.query(
             collection,
-            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.DATE_ADDED
+            ),
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
             arrayOf(RELATIVE_PATH, "%.$EXTENSION"),
             null
