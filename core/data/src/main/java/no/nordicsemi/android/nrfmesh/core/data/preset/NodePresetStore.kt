@@ -12,14 +12,25 @@ import java.io.File
  *
  * A file that cannot be read is ignored, so one damaged file does not affect the other presets.
  *
- * @param storage Where the files are kept.
+ * @param storage   Where the files are kept.
+ * @param defaults  Where the presets that come with the app are, if there are any. They are read only.
  */
-class NodePresetStore(private val storage: PresetStorage) {
+class NodePresetStore(
+    private val storage: PresetStorage,
+    private val defaults: PresetStorage? = null,
+) {
 
     /** Keeps the files in a [directory], which is created when the first preset is saved. */
     constructor(directory: File) : this(DirectoryPresetStorage(directory))
 
-    /** All the readable presets, the most recently saved first. */
+    /** The presets that come with the app, sorted by name. */
+    fun defaultPresets(): List<NodePreset> = defaults?.files().orEmpty()
+        .mapNotNull { file ->
+            decode("$DEFAULT_PREFIX${file.id}", 0L, file.read())?.copy(isDefault = true)
+        }
+        .sortedBy { it.name.lowercase() }
+
+    /** The presets saved by the user, the most recently saved first. */
     fun presets(): List<NodePreset> = storage.files()
         .mapNotNull { file -> decode(file.id, file.savedAt, file.read()) }
         .sortedWith(compareByDescending<NodePreset> { it.savedAt }.thenBy { it.name.lowercase() })
@@ -69,6 +80,9 @@ class NodePresetStore(private val storage: PresetStorage) {
 
     private companion object {
         const val MAX_NAME_LENGTH = 80
+
+        /** Tells the presets of the app apart from the saved ones, which may have the same name. */
+        const val DEFAULT_PREFIX = "default:"
 
         /** A name that can be used for a file on any platform. */
         fun String.toFileName() = map { if (it.isLetterOrDigit() || it in " -_()") it else '_' }

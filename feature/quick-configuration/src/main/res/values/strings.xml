@@ -38,6 +38,9 @@
     <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node, and only what the node does not have already is sent. Groups that don\'t exist in the network are created.</string>
     <string name="label_apply_from_nodes">Apply from Nodes</string>
     <string name="label_no_nodes">No other nodes with a known configuration.</string>
+    <string name="label_default_presets">Default</string>
+    <string name="label_user_presets">User presets</string>
+    <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
     <string name="label_no_presets">No presets saved.</string>
     <plurals name="label_preset_count_elements">
         <item quantity="one">%d element</item>

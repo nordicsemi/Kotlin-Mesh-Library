@@ -88,4 +88,42 @@ class NodePresetStoreTest {
         assertTrue(store.presets().isEmpty())
         assertEquals(0, store.clear())
     }
+
+    @Test
+    fun presetsOfTheAppAreSeparateAndReadOnly() {
+        val defaults = File(directory, "defaults")
+        val source = NodePresetStore(directory = defaults)
+        source.save(node = node, name = "Beta")
+        source.save(node = node, name = "Alpha")
+        val withDefaults = NodePresetStore(DirectoryPresetStorage(File(directory, "presets")), DirectoryPresetStorage(defaults))
+        withDefaults.save(node = node, name = "Alpha")
+        assertEquals(listOf("Alpha", "Beta"), withDefaults.defaultPresets().map { it.name })
+        assertTrue(withDefaults.defaultPresets().all { it.isDefault && it.id.startsWith("default:") })
+        // Saved presets are not mixed with them, and clearing does not touch them.
+        assertEquals(listOf("Alpha"), withDefaults.presets().map { it.name })
+        assertTrue(withDefaults.presets().none { it.isDefault })
+        withDefaults.clear()
+        assertEquals(2, withDefaults.defaultPresets().size)
+    }
+
+    @Test
+    fun presetsOfTheAppAreValidAndShareTheGroupAndTheKey() {
+        val store = NodePresetStore(
+            storage = DirectoryPresetStorage(File(directory, "presets")),
+            defaults = DirectoryPresetStorage(File("src/main/assets/presets"))
+        )
+        val defaults = store.defaultPresets().associateBy { it.name }
+        assertEquals(setOf("Mesh Light Fixture", "Mesh Light Control"), defaults.keys)
+        val models = defaults.values.flatMap { preset -> preset.node.elements.flatMap { it.models } }
+        // Only Application Key 1 is used.
+        assertTrue(models.flatMap { it.bind }.all { it.toInt() == 1 })
+        assertTrue(models.mapNotNull { it.publish }.all { it.index.toInt() == 1 })
+        // The fixture subscribes to the group the control publishes to.
+        val subscribed = defaults.getValue("Mesh Light Fixture").node.elements.flatMap { it.models }
+            .flatMap { it.subscribe }.map { it.address }.toSet()
+        val published = defaults.getValue("Mesh Light Control").node.elements.flatMap { it.models }
+            .mapNotNull { it.publish?.address?.address }.toSet()
+        assertEquals(1, published.size)
+        assertTrue(published.all { it in subscribed })
+    }
 }

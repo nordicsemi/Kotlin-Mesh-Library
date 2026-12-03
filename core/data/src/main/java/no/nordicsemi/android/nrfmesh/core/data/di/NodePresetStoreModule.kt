@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import no.nordicsemi.android.nrfmesh.core.data.preset.AssetPresetStorage
 import no.nordicsemi.android.nrfmesh.core.data.preset.DirectoryPresetStorage
 import no.nordicsemi.android.nrfmesh.core.data.preset.MediaStorePresetStorage
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
@@ -27,6 +28,7 @@ object NodePresetStoreModule {
             else -> DirectoryPresetStorage(
                 directory = File(context.getExternalFilesDir(null) ?: context.filesDir, "presets")
             )
-        }
+        },
+        defaults = AssetPresetStorage(assets = context.assets)
     )
 }
