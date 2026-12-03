@@ -69,6 +69,8 @@ internal data class QuickConfigurationUiState(
     val selectedModels: Set<Model> = emptySet(),
     /** Presets that can be applied to the node. */
     val presets: List<NodePreset> = emptyList(),
+    /** Presets that come with the app. */
+    val defaultPresets: List<NodePreset> = emptyList(),
     val selectedPreset: NodePreset? = null,
     val presetSource: PresetSource = PresetSource.Saved,
     /** Other nodes of the network whose configuration can be applied to the node. */
@@ -133,6 +135,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 publishKey = network?.applicationKeys?.firstOrNull(),
                 groups = network?.groups.orEmpty(),
                 presets = presetStore.presets(),
+                defaultPresets = presetStore.defaultPresets(),
                 sourceNodes = network?.nodes.orEmpty()
                     .filter { other -> other.uuid != uuid.let(Uuid::parse) && other.isCompositionDataReceived }
             )

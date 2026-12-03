@@ -409,11 +409,35 @@ private fun SelectionPage(
             )
             when (uiState.presetSource) {
                 PresetSource.Saved -> {
-                    if (uiState.presets.isEmpty()) {
+                    val hasDefaults = uiState.defaultPresets.isNotEmpty()
+                    // The sections are named only when there are presets that come with the app.
+                    if (hasDefaults) {
+                        SectionTitle(title = stringResource(R.string.label_default_presets))
+                        uiState.defaultPresets.forEach { preset ->
+                            PresetRow(
+                                icon = Icons.Outlined.Tune,
+                                title = preset.name,
+                                subtitle = null,
+                                elements = preset.elementCount,
+                                models = preset.modelCount,
+                                selected = preset.id == uiState.selectedPreset?.id,
+                                onClick = { onPresetSelected(preset) }
+                            )
+                        }
+                        SectionTitle(title = stringResource(R.string.label_user_presets))
+                    }
+                    if (uiState.presets.isEmpty() && !hasDefaults) {
                         MeshNoItemsAvailable(
                             modifier = Modifier.fillMaxWidth(),
                             imageVector = Icons.Outlined.Tune,
                             title = stringResource(R.string.label_no_presets)
+                        )
+                    } else if (uiState.presets.isEmpty()) {
+                        ElevatedCardItem(
+                            imageVector = Icons.Outlined.Tune,
+                            title = stringResource(R.string.label_no_presets),
+                            subtitle = stringResource(R.string.label_no_user_presets_hint),
+                            subtitlesMaxLines = 4
                         )
                     }
                     uiState.presets.forEach { preset ->
