@@ -37,6 +37,7 @@ import no.nordicsemi.kotlin.mesh.core.model.PublicationAddress
 import no.nordicsemi.kotlin.mesh.core.model.PublishPeriod
 import no.nordicsemi.kotlin.mesh.core.model.Retransmit
 import no.nordicsemi.kotlin.mesh.core.model.Group
+import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.uuid.Uuid
@@ -46,6 +47,13 @@ private const val DEFAULT_TTL = 255
 
 /** The kind of configuration the user wants to perform. */
 internal enum class QuickConfigurationMode { Bind, Subscribe, Publish, Preset }
+
+/**
+ * The nodes whose configuration can be applied to the [target] node: all the other nodes of the
+ * network that have been read, as there is nothing to apply from a node with no models.
+ */
+internal fun MeshNetwork.presetSourceNodes(target: Uuid): List<Node> =
+    nodes.filter { it.uuid != target && it.isCompositionDataReceived }
 
 /** Where the configuration applied in the [QuickConfigurationMode.Preset] mode comes from. */
 internal enum class PresetSource { Saved, Nodes }
@@ -85,6 +93,13 @@ internal data class QuickConfigurationUiState(
     /** Set when the node could not be reached, in which case the remaining tasks are skipped. */
     val failure: Throwable? = null,
 ) {
+    /** The same state with another [mode], for which no models are selected yet. */
+    fun withMode(mode: QuickConfigurationMode) = copy(mode = mode, selectedModels = emptySet())
+
+    /** The same state with presets from another [source], which clears the selected preset. */
+    fun withPresetSource(source: PresetSource) =
+        if (presetSource == source) this else copy(presetSource = source, selectedPreset = null)
+
     /** Models of the node that support the operation of the current [mode]. */
     val models: List<Model>
         get() = node?.elements.orEmpty().flatMap { it.models }.filter {
@@ -136,8 +151,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 groups = network?.groups.orEmpty(),
                 presets = presetStore.presets(),
                 defaultPresets = presetStore.defaultPresets(),
-                sourceNodes = network?.nodes.orEmpty()
-                    .filter { other -> other.uuid != uuid.let(Uuid::parse) && other.isCompositionDataReceived }
+                sourceNodes = network?.presetSourceNodes(target = Uuid.parse(uuidString = uuid)).orEmpty()
             )
         }
         messenger.meshTaskFlow
@@ -153,16 +167,12 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
         messenger.clear()
     }
 
-    fun onModeSelected(mode: QuickConfigurationMode) = uiState.update {
-        it.copy(mode = mode, selectedModels = emptySet())
-    }
+    fun onModeSelected(mode: QuickConfigurationMode) = uiState.update { it.withMode(mode) }
 
     fun onPresetSelected(preset: NodePreset) = uiState.update { it.copy(selectedPreset = preset) }
 
     /** Switches between the saved presets and the nodes, which clears what was selected. */
-    fun onPresetSourceChanged(source: PresetSource) = uiState.update {
-        if (it.presetSource == source) it else it.copy(presetSource = source, selectedPreset = null)
-    }
+    fun onPresetSourceChanged(source: PresetSource) = uiState.update { it.withPresetSource(source) }
 
     /** Selects the configuration of another [node] to be applied. */
     fun onSourceNodeSelected(node: Node) =
