@@ -33,7 +33,12 @@ data class ConfigTask(
     override val label: String,
     override val message: AcknowledgedConfigMessage,
     override val status: TaskStatus = TaskStatus.Idle,
-    val target : Node
+    val target : Node,
+    /**
+     * Set when the node already has what the message sets, for example a subscription it inherits
+     * from a related model. The message is not sent and the task is shown with this note.
+     */
+    val alreadyApplied: String? = null,
 ) : MeshTask(
     icon = icon,
     label = label,
@@ -96,6 +101,15 @@ sealed class TaskStatus {
         override fun description() = "Skipped"
         @Composable
         override fun color() = warningColor
+    }
+
+    /**
+     * The node already has what the task sets, so nothing was sent.
+     */
+    data class AlreadyApplied(val note: String) : TaskStatus() {
+        override fun description() = note
+        @Composable
+        override fun color() = successColor
     }
 
     /**
