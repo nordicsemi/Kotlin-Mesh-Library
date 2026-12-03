@@ -19,10 +19,10 @@ class NodePresetStore(private val storage: PresetStorage) {
     /** Keeps the files in a [directory], which is created when the first preset is saved. */
     constructor(directory: File) : this(DirectoryPresetStorage(directory))
 
-    /** All the readable presets, sorted by name. */
-    fun presets(): List<NodePreset> = storage.ids()
-        .mapNotNull { read(it) }
-        .sortedBy { it.name.lowercase() }
+    /** All the readable presets, the most recently saved first. */
+    fun presets(): List<NodePreset> = storage.files()
+        .mapNotNull { file -> decode(file.id, file.savedAt, file.read()) }
+        .sortedWith(compareByDescending<NodePreset> { it.savedAt }.thenBy { it.name.lowercase() })
 
     /** The preset with the given [id], or null. */
     fun preset(id: String): NodePreset? = read(id)
@@ -45,11 +45,26 @@ class NodePresetStore(private val storage: PresetStorage) {
         return checkNotNull(read(id)) { "Unable to read the saved preset" }
     }
 
+    /** The configuration of the [node] as it is saved in a preset, which does not hold its device key. */
+    fun export(node: Node): String = NodeConfiguration.encode(node)
+
+    /**
+     * The configuration of the [node] as a preset that is not saved, so it can be applied to
+     * another node. Its id is the UUID of the node.
+     */
+    fun presetOf(node: Node): NodePreset =
+        NodePreset(id = node.uuid.toString(), node = NodeConfiguration.decode(export(node)))
+
     /** Deletes the preset with the given [id]. Returns true if there was such a preset. */
     fun delete(id: String): Boolean = storage.delete(id)
 
-    private fun read(id: String) = runCatching {
-        NodePreset(id = id, node = NodeConfiguration.decode(checkNotNull(storage.read(id))))
+    /** Deletes all the presets, including the ones that cannot be read. Returns how many were deleted. */
+    fun clear(): Int = storage.ids().count { storage.delete(it) }
+
+    private fun read(id: String) = decode(id, storage.savedAt(id), storage.read(id))
+
+    private fun decode(id: String, savedAt: Long, content: String?) = runCatching {
+        NodePreset(id = id, node = NodeConfiguration.decode(checkNotNull(content)), savedAt = savedAt)
     }.getOrNull()
 
     private companion object {

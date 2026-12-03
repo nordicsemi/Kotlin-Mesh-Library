@@ -69,4 +69,23 @@ class NodePresetStoreTest {
         File(directory, "presets/Broken.json").writeText("{ not json")
         assertEquals(listOf("Light"), store.presets().map { it.name })
     }
+
+    @Test
+    fun presetsAreListedNewestFirst() {
+        listOf("Old", "Middle", "New").forEachIndexed { i, name ->
+            store.save(node = node, name = name)
+            File(directory, "presets/$name.json").setLastModified(1_000_000L + i * 60_000L)
+        }
+        assertEquals(listOf("New", "Middle", "Old"), store.presets().map { it.name })
+    }
+
+    @Test
+    fun clearDeletesAllThePresets() {
+        store.save(node = node, name = "One")
+        store.save(node = node, name = "Two")
+        File(directory, "presets/Broken.json").writeText("{ not json")
+        assertEquals(3, store.clear())
+        assertTrue(store.presets().isEmpty())
+        assertEquals(0, store.clear())
+    }
 }

@@ -13,5 +13,6 @@ enum class ClickableSetting {
     APPLICATION_KEYS,
     SCENES,
     IV_INDEX,
+    PRESETS,
     DEVELOPER_SETTINGS
 }

@@ -47,6 +47,9 @@ private const val DEFAULT_TTL = 255
 /** The kind of configuration the user wants to perform. */
 internal enum class QuickConfigurationMode { Bind, Subscribe, Publish, Preset }
 
+/** Where the configuration applied in the [QuickConfigurationMode.Preset] mode comes from. */
+internal enum class PresetSource { Saved, Nodes }
+
 internal data class QuickConfigurationUiState(
     val node: Node? = null,
     val applicationKeys: List<ApplicationKey> = emptyList(),
@@ -67,6 +70,9 @@ internal data class QuickConfigurationUiState(
     /** Presets that can be applied to the node. */
     val presets: List<NodePreset> = emptyList(),
     val selectedPreset: NodePreset? = null,
+    val presetSource: PresetSource = PresetSource.Saved,
+    /** Other nodes of the network whose configuration can be applied to the node. */
+    val sourceNodes: List<Node> = emptyList(),
     /** Parts of the selected preset that cannot be applied to the node. */
     val presetWarnings: List<PresetWarning> = emptyList(),
     val tasks: List<MeshTask> = emptyList(),
@@ -126,7 +132,9 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 applicationKeys = network?.applicationKeys.orEmpty(),
                 publishKey = network?.applicationKeys?.firstOrNull(),
                 groups = network?.groups.orEmpty(),
-                presets = presetStore.presets()
+                presets = presetStore.presets(),
+                sourceNodes = network?.nodes.orEmpty()
+                    .filter { other -> other.uuid != uuid.let(Uuid::parse) && other.isCompositionDataReceived }
             )
         }
         messenger.meshTaskFlow
@@ -147,6 +155,15 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     }
 
     fun onPresetSelected(preset: NodePreset) = uiState.update { it.copy(selectedPreset = preset) }
+
+    /** Switches between the saved presets and the nodes, which clears what was selected. */
+    fun onPresetSourceChanged(source: PresetSource) = uiState.update {
+        if (it.presetSource == source) it else it.copy(presetSource = source, selectedPreset = null)
+    }
+
+    /** Selects the configuration of another [node] to be applied. */
+    fun onSourceNodeSelected(node: Node) =
+        uiState.update { it.copy(selectedPreset = presetStore.presetOf(node)) }
 
     fun onKeyToggled(key: ApplicationKey) = uiState.update {
         it.copy(selectedKeys = it.selectedKeys.toggle(key))
