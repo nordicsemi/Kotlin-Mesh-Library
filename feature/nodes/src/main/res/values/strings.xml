@@ -41,6 +41,9 @@
     <string name="label_reset">Reset</string>
     <string name="label_reset_node">Reset Node</string>
     <string name="label_reset_node_rationale">Resetting this node will change its provisioned state back to an un-provisioned state.</string>
+    <string name="label_share">Share</string>
+    <string name="label_save_preset">Save preset</string>
+    <string name="label_remove_nodes_rationale">%1$d nodes will only be removed from the local database. They will still be able to send and receive messages from the network. Remove the nodes only if the devices are no longer available.</string>
     <string name="label_remove">Remove</string>
     <string name="label_remove_node">Remove Node</string>
     <string name="label_remove_node_rationale">This node will only be removed from the local database. It will still be able to send and receive messages from the network. Remove the node only if the device is no longer available.</string>
