@@ -1,0 +1,179 @@
+package no.nordicsemi.android.nrfmesh.feature.presets
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.ui.BottomInsetSpacer
+import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
+import no.nordicsemi.android.nrfmesh.core.ui.SwipeToDeleteBackground
+import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
+import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun PresetsScreen(
+    presets: List<NodePreset>,
+    defaults: List<NodePreset>,
+    snackbarHostState: SnackbarHostState,
+    refresh: () -> Unit,
+    onDelete: (NodePreset) -> Unit,
+) {
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    // Presets that were swiped away. They are deleted when the snackbar is dismissed, unless the
+    // user undoes it.
+    var swiped by remember { mutableStateOf(setOf<String>()) }
+    // The list may have changed since the screen was last shown.
+    LaunchedEffect(Unit) { refresh() }
+    if (presets.isEmpty() && defaults.isEmpty()) {
+        MeshNoItemsAvailable(
+            modifier = Modifier.fillMaxSize(),
+            imageVector = Icons.Outlined.Tune,
+            title = stringResource(R.string.label_no_presets),
+            rationale = stringResource(R.string.label_no_presets_rationale)
+        )
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(state = rememberScrollState())
+            .padding(top = 8.dp)
+    ) {
+        // The sections are named only when there are presets that come with the app. The space
+        // between the items is padding, so a swiped item doesn't leave a gap.
+        if (defaults.isNotEmpty()) {
+            SectionTitle(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                title = stringResource(R.string.label_presets_default)
+            )
+            defaults.forEach { PresetItem(preset = it) }
+            SectionTitle(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                title = stringResource(R.string.label_presets_user)
+            )
+            if (presets.all { it.id in swiped }) {
+                ElevatedCardItem(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp),
+                    imageVector = Icons.Outlined.Tune,
+                    title = stringResource(R.string.label_no_presets),
+                    subtitle = stringResource(R.string.label_no_user_presets_hint),
+                    subtitlesMaxLines = 4
+                )
+            }
+        }
+        presets.forEach { preset ->
+            key(preset.id) {
+                val dismissState = rememberSwipeToDismissBoxState()
+                AnimatedVisibility(visible = preset.id !in swiped) {
+                    SwipeToDismissBox(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 8.dp),
+                        state = dismissState,
+                        backgroundContent = { SwipeToDeleteBackground(dismissState = dismissState) },
+                        onDismiss = {
+                            if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                swiped += preset.id
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = resources.getString(
+                                            R.string.label_preset_deleted,
+                                            preset.name
+                                        ),
+                                        actionLabel = resources.getString(R.string.action_preset_undo),
+                                        withDismissAction = true,
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    when (result) {
+                                        SnackbarResult.ActionPerformed -> {
+                                            // Reset the offset before showing the item again.
+                                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                                            swiped -= preset.id
+                                        }
+
+                                        SnackbarResult.Dismissed -> onDelete(preset)
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        PresetItem(preset = preset, padded = false)
+                    }
+                }
+            }
+        }
+        BottomInsetSpacer()
+    }
+}
+
+@Composable
+private fun PresetItem(preset: NodePreset, padded: Boolean = true) {
+    ElevatedCardItem(
+        modifier = if (padded) Modifier
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp) else Modifier,
+        imageVector = Icons.Outlined.Tune,
+        title = preset.name,
+        subtitle = buildString {
+            append(
+                stringResource(
+                    R.string.label_presets_summary,
+                    pluralStringResource(
+                        R.plurals.label_presets_count_elements,
+                        preset.elementCount,
+                        preset.elementCount
+                    ),
+                    pluralStringResource(
+                        R.plurals.label_presets_count_models,
+                        preset.modelCount,
+                        preset.modelCount
+                    )
+                )
+            )
+            if (preset.savedAt > 0L) {
+                append("\n")
+                append(
+                    stringResource(
+                        R.string.label_preset_saved_at,
+                        DateFormat.getDateTimeInstance().format(Date(preset.savedAt))
+                    )
+                )
+            }
+        }
+    )
+}

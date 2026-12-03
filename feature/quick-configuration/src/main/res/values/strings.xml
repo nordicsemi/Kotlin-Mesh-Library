@@ -14,11 +14,15 @@
     <string name="label_fixed_groups">Fixed Groups</string>
     <string name="label_destination">Destination</string>
     <string name="label_models">Models</string>
+    <string name="label_info">Info</string>
     <string name="label_bind">Bind</string>
+    <string name="label_publish">Publish</string>
     <string name="label_publication">Publication</string>
     <string name="label_close">Close</string>
     <string name="label_back">Back</string>
     <string name="label_next">Next</string>
+    <string name="action_continue">Continue</string>
+    <string name="label_this_phone">This phone</string>
     <string name="label_configuration">Configuration</string>
     <string name="label_retry">Retry</string>
     <string name="label_completed">Completed</string>
@@ -31,4 +35,22 @@
     <string name="label_model_already_subscribed">%1$s is already subscribed to %2$s.</string>
     <string name="label_element">Element %1$d</string>
     <string name="label_element_with_address">%1$s (%2$s)</string>
+    <string name="label_presets">Presets</string>
+    <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node, and only what the node does not have already is sent. Groups that don\'t exist in the network are created.</string>
+    <string name="label_apply_from_nodes">Apply from Nodes</string>
+    <string name="label_no_nodes">No other nodes with a known configuration.</string>
+    <string name="label_default_presets">Default</string>
+    <string name="label_user_presets">User presets</string>
+    <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
+    <string name="label_no_presets">No presets saved.</string>
+    <plurals name="label_preset_count_elements">
+        <item quantity="one">%d element</item>
+        <item quantity="other">%d elements</item>
+    </plurals>
+    <plurals name="label_preset_count_models">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="label_preset_summary">%1$s, %2$s</string>
+    <string name="label_preset_no_configuration_required">The node is already configured as in the preset.</string>
 </resources>

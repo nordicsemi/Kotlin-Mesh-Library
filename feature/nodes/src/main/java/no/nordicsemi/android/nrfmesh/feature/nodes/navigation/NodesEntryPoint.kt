@@ -28,6 +28,11 @@ fun EntryProviderScope<NavKey>.nodesEntry(
             uiState = uiState,
             navigateToNode = { navigator.navigate(key = NodeKey(nodeUuid = it.toString())) },
             identify = identify,
+            selectedIds = appState.selectedNodeIds,
+            onSelectedIdsChange = { appState.selectedNodeIds = it },
+            onSavePresets = viewModel::onSavePresets,
+            onShare = viewModel::onShare,
+            onRemove = viewModel::onRemove,
             addNode = { navigator.navigate(key = ProvisioningKey) }
         )
     }

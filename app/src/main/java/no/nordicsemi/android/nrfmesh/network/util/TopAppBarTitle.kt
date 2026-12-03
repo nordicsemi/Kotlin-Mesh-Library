@@ -24,6 +24,7 @@ import no.nordicsemi.android.nrfmesh.feature.export.navigation.ExportKey
 import no.nordicsemi.android.nrfmesh.feature.groups.group.controls.navigation.GroupControlsKey
 import no.nordicsemi.android.nrfmesh.feature.groups.group.navigation.GroupKey
 import no.nordicsemi.android.nrfmesh.feature.ivindex.navigation.IvIndexContentKey
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import no.nordicsemi.android.nrfmesh.feature.model.dfu.navigation.FirmwareInformationKey
 import no.nordicsemi.android.nrfmesh.feature.model.navigation.ModelKey
 import no.nordicsemi.android.nrfmesh.feature.model.navigation.RelatedModelsKey
@@ -203,6 +204,10 @@ internal fun title(
 
     is IvIndexContentKey -> if (isCompactWidth)
         resources.getString(R.string.label_iv_index)
+    else resources.getString(R.string.label_settings)
+
+    is PresetsContentKey -> if (isCompactWidth)
+        resources.getString(R.string.label_presets)
     else resources.getString(R.string.label_settings)
 
     is DeveloperSettingsContentKey -> if (isCompactWidth)
