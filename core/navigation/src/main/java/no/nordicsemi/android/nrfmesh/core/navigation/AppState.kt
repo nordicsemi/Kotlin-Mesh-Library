@@ -21,10 +21,4 @@ abstract class AppState(
 ) {
     /** UUIDs of the nodes selected in the list of nodes, shown by the app bar. */
     var selectedNodeIds by mutableStateOf(listOf<String>())
-
-    /** Whether there are saved presets, which the app bar uses to enable clearing them. */
-    var hasPresets by mutableStateOf(false)
-
-    /** Set by the app bar when the user wants to delete all the presets. */
-    var clearPresetsRequested by mutableStateOf(false)
 }

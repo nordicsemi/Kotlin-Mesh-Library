@@ -12,6 +12,9 @@
     </plurals>
     <string name="label_presets_summary">%1$s, %2$s</string>
     <string name="label_preset_saved_at">Saved %1$s</string>
-    <string name="label_clear_presets">Clear presets</string>
-    <string name="label_clear_presets_rationale">All the saved presets will be deleted. Nodes that were configured with them are not affected. This cannot be undone.</string>
+    <string name="label_presets_default">Default</string>
+    <string name="label_presets_user">User presets</string>
+    <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
+    <string name="label_preset_deleted">%1$s deleted.</string>
+    <string name="action_preset_undo">Undo</string>
 </resources>
