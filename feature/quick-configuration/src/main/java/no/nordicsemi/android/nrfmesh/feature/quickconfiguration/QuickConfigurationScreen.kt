@@ -2,8 +2,12 @@ package no.nordicsemi.android.nrfmesh.feature.quickconfiguration
 
 import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.painterResource
+import no.nordicsemi.android.common.ui.view.CircularIcon
+import no.nordicsemi.android.nrfmesh.core.ui.MeshItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -57,6 +61,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.GroupWork
 import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Refresh
@@ -462,15 +467,31 @@ private fun SelectionPage(
                         )
                     }
                     uiState.sourceNodes.forEach { node ->
-                        PresetRow(
-                            icon = Icons.Outlined.DeviceHub,
+                        val selected = node.uuid.toString() == uiState.selectedPreset?.id
+                        MeshItem(
+                            modifier = Modifier.fillMaxWidth(),
+                            icon = {
+                                if (selected) CircularIcon(imageVector = Icons.Outlined.Check)
+                                else if (node.isLocalProvisioner) CircularIcon(imageVector = Icons.Outlined.PhoneAndroid)
+                                else CircularIcon(painter = painterResource(R.drawable.ic_mesh))
+                            },
                             title = node.name,
-                            subtitle = "0x" + node.primaryUnicastAddress.address
-                                .toHexString(format = HexFormat.UpperCase),
-                            elements = node.elements.size,
-                            models = node.elements.sumOf { it.models.size },
-                            selected = node.uuid.toString() == uiState.selectedPreset?.id,
-                            onClick = { onSourceNodeSelected(node) }
+                            subtitle = if (node.isLocalProvisioner) {
+                                stringResource(R.string.label_this_phone) + " · " +
+                                        node.primaryUnicastAddress.address.toHexString(
+                                            format = HexFormat {
+                                                number.prefix = "0x"
+                                                upperCase = true
+                                            }
+                                        )
+                            } else node.primaryUnicastAddress.address.toHexString(
+                                format = HexFormat {
+                                    number.prefix = "Address: 0x"
+                                    upperCase = true
+                                }
+                            ),
+                            onClick = { onSourceNodeSelected(node) },
+                            isSelected = selected
                         )
                     }
                 }
@@ -673,10 +694,7 @@ private fun ConfigurationPage(
         }
         if (visibleTasksCompleted) scrollState.animateScrollTo(value = running.start.roundToInt())
     }
-    SectionTitle(
-        modifier = Modifier.padding(top = 8.dp),
-        title = stringResource(R.string.label_configuration)
-    )
+    SectionTitle(title = stringResource(R.string.label_configuration))
     uiState.presetWarnings.forEach {
         ElevatedCardItem(
             colors = CardDefaults.outlinedCardColors(
@@ -800,17 +818,23 @@ private fun PresetRow(
 /** The first page, where the type of the configuration to apply is chosen. */
 @Composable
 private fun TypePage(onSelected: (QuickConfigurationMode) -> Unit) {
-    Text(
-        modifier = Modifier.padding(vertical = 8.dp),
-        text = stringResource(R.string.label_choose_configuration),
-        style = MaterialTheme.typography.bodyLarge
-    )
     QuickConfigurationMode.entries.forEach { mode ->
         ElevatedCardItem(
             imageVector = mode.icon(),
             title = stringResource(mode.label()),
-            subtitle = stringResource(mode.description()),
-            onClick = { onSelected(mode) }
+            supportingText = stringResource(mode.description()),
+            body = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    MeshOutlinedButton(
+                        buttonIcon = Icons.AutoMirrored.Outlined.ArrowForward,
+                        text = stringResource(R.string.action_continue),
+                        onClick = { onSelected(mode) }
+                    )
+                }
+            }
         )
     }
 }

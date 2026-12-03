@@ -15,13 +15,14 @@
     <string name="label_destination">Destination</string>
     <string name="label_models">Models</string>
     <string name="label_info">Info</string>
-    <string name="label_choose_configuration">Select the type of configuration to apply to the node.</string>
     <string name="label_bind">Bind</string>
     <string name="label_publish">Publish</string>
     <string name="label_publication">Publication</string>
     <string name="label_close">Close</string>
     <string name="label_back">Back</string>
     <string name="label_next">Next</string>
+    <string name="action_continue">Continue</string>
+    <string name="label_this_phone">This phone</string>
     <string name="label_configuration">Configuration</string>
     <string name="label_retry">Retry</string>
     <string name="label_completed">Completed</string>
