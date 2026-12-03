@@ -35,8 +35,8 @@ class PresetsViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         user.mkdirs()
-        File(assets, "Mesh Light Fixture.json").copyTo(File(user, "Fixture.json"))
-        File(assets, "Mesh Light Control.json").copyTo(File(user, "Control.json"))
+        File(assets, "Mesh Light.json").copyTo(File(user, "Fixture.json"))
+        File(assets, "Mesh Control.json").copyTo(File(user, "Control.json"))
     }
 
     @AfterTest
@@ -77,15 +77,15 @@ class PresetsViewModelTest {
         viewModel.waitForPresets(2).forEach { viewModel.delete(it) }
         viewModel.waitForPresets(0)
         assertEquals(2, viewModel.defaults.value.size)
-        assertTrue(File(assets, "Mesh Light Fixture.json").exists())
-        assertTrue(File(assets, "Mesh Light Control.json").exists())
+        assertTrue(File(assets, "Mesh Light.json").exists())
+        assertTrue(File(assets, "Mesh Control.json").exists())
     }
 
     @Test
     fun refreshPicksUpPresetsSavedAfterwards() {
         val viewModel = viewModel()
         viewModel.waitForPresets(2)
-        File(assets, "Mesh Light Fixture.json").copyTo(File(user, "Another.json"))
+        File(assets, "Mesh Light.json").copyTo(File(user, "Another.json"))
         viewModel.refresh()
         assertTrue(viewModel.waitForPresets(3).any { it.id == "Another" })
     }
