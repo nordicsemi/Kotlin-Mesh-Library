@@ -16,4 +16,9 @@ dependencies {
     implementation(project(":mesh:core"))
 
     implementation("androidx.compose.material:material-icons-extended-android:1.7.8")
+
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlin.junit)
+    testImplementation(libs.kotlin.test)
 }

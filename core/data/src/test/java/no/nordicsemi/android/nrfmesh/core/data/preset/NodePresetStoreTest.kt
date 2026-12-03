@@ -126,4 +126,14 @@ class NodePresetStoreTest {
         assertEquals(1, published.size)
         assertTrue(published.all { it in subscribed })
     }
+
+    @Test
+    fun anotherNodeCanBeUsedAsAPresetWithoutSavingIt() {
+        val preset = store.presetOf(node)
+        assertEquals(node.uuid.toString(), preset.id)
+        assertEquals(node.name, preset.name)
+        assertEquals(null, preset.node.deviceKey)
+        assertEquals(node.elements.size, preset.elementCount)
+        assertTrue(store.presets().isEmpty())
+    }
 }

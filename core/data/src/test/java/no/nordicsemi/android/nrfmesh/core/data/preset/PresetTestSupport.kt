@@ -10,16 +10,21 @@ import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.UnicastAddress
 import kotlin.uuid.Uuid
 
-/** The network of the test fixture. */
-internal fun testNetwork(): MeshNetwork = runBlocking {
+/** A manager with the network of the test fixture, which has no bearer to send anything. */
+internal fun testManager(): MeshNetworkManager = runBlocking {
     MeshNetworkManager(
         storage = NoStorage,
         secureProperties = NoSecureProperties,
         ioDispatcher = Dispatchers.Unconfined
-    ).import(
-        checkNotNull(NoStorage.javaClass.classLoader?.getResourceAsStream("cdb_json.json")).readBytes()
-    )
+    ).also {
+        it.import(
+            checkNotNull(NoStorage.javaClass.classLoader?.getResourceAsStream("cdb_json.json")).readBytes()
+        )
+    }
 }
+
+/** The network of the test fixture. */
+internal fun testNetwork(): MeshNetwork = checkNotNull(testManager().network)
 
 internal object NoStorage : Storage {
     override suspend fun load() = ByteArray(0)
