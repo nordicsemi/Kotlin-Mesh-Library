@@ -46,7 +46,7 @@ import kotlin.uuid.Uuid
 private const val DEFAULT_TTL = 255
 
 /** The kind of configuration the user wants to perform. */
-internal enum class QuickConfigurationMode { Bind, Subscribe, Publish, Preset }
+internal enum class QuickConfigurationMode { Preset, Bind, Subscribe, Publish }
 
 /**
  * The nodes whose configuration can be applied to the [target] node: all the other nodes of the
