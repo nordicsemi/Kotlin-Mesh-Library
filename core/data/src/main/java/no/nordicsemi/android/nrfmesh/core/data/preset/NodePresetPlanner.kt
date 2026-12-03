@@ -1,10 +1,12 @@
 package no.nordicsemi.android.nrfmesh.core.data.preset
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
 import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
 import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
 import no.nordicsemi.android.nrfmesh.core.data.configurator.NodeKeyTaskBuilder
+import no.nordicsemi.android.nrfmesh.core.data.configurator.TaskStatus
 import no.nordicsemi.android.nrfmesh.core.data.configurator.bindTasks
 import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import no.nordicsemi.android.nrfmesh.core.data.configurator.publishTasks
@@ -15,6 +17,8 @@ import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigBe
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigDefaultTtlSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigFriendSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigGattProxySet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigHeartbeatPublicationSet
+import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigHeartbeatSubscriptionSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigNetKeyAdd
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigNetworkTransmitSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigRelaySet
@@ -31,6 +35,7 @@ import no.nordicsemi.kotlin.mesh.core.model.Publish
 import no.nordicsemi.kotlin.mesh.core.model.Group
 import no.nordicsemi.kotlin.mesh.core.model.GroupAddress
 import no.nordicsemi.kotlin.mesh.core.model.HasAddress
+import no.nordicsemi.kotlin.mesh.core.model.HeartbeatPublication
 import no.nordicsemi.kotlin.mesh.core.model.MeshAddress
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.Node
@@ -112,6 +117,9 @@ fun NodePreset.plan(node: Node): NodePresetPlan {
     fun groupOf(address: HasAddress): Group? = groups.firstOrNull { it.address == address }
 
     val tasks = mutableListOf<MeshTask>()
+    // Subscriptions of the plan, so the models related to a model that is subscribed are not
+    // subscribed again.
+    val subscribed = mutableListOf<Pair<Model, HasAddress>>()
 
     // Keys known to the node. Network Keys without an Application Key are added on their own.
     val netKeyIndexes = source.netKeys.map { it.index.toInt() }
@@ -138,6 +146,7 @@ fun NodePreset.plan(node: Node): NodePresetPlan {
     tasks += keyBuilder.tasksFor(keys = appKeyIndexes.mapNotNull(::appKey))
 
     tasks += source.settingsTasks(node = node)
+    tasks += source.heartbeatTasks(node = node, network = network, knownKeys = netKeyIndexes, warnings = warnings)
 
     source.elements.forEachIndexed { index, element ->
         val target = node.elements.getOrNull(index)
@@ -165,7 +174,8 @@ fun NodePreset.plan(node: Node): NodePresetPlan {
                 keyBuilder = keyBuilder,
                 appKey = ::appKey,
                 groupOf = ::groupOf,
-                network = network
+                network = network,
+                subscribed = subscribed
             )
         }
     }
@@ -179,6 +189,7 @@ private fun Model.tasks(
     appKey: (Int) -> ApplicationKey?,
     groupOf: (HasAddress) -> Group?,
     network: MeshNetwork,
+    subscribed: MutableList<Pair<Model, HasAddress>>,
 ): List<MeshTask> = buildList {
     if (supportsApplicationKeyBinding) {
         val keys = preset.bind.mapNotNull { appKey(it.toInt()) }
@@ -187,15 +198,34 @@ private fun Model.tasks(
     if (supportsModelSubscription) {
         // Models on the primary element are always subscribed to All Nodes.
         val addresses = preset.subscribe.filterNot { it is AllNodes }
-        addAll(
-            subscribeTasks(
+        addresses.forEach { address ->
+            val group = groupOf(address)
+            val fixed = (address as? FixedGroupAddress)?.takeIf { it is SubscriptionAddress }
+            if (group == null && fixed == null) return@forEach
+            val tasks = subscribeTasks(
                 node = node,
-                groups = addresses.mapNotNull { groupOf(it) },
-                fixedGroups = addresses.filterIsInstance<FixedGroupAddress>()
-                    .filter { it is SubscriptionAddress },
+                groups = listOfNotNull(group),
+                fixedGroups = listOfNotNull(fixed),
                 models = listOf(this@tasks)
             )
-        )
+            // Related models share their subscription list, so a model inherits the subscriptions
+            // of the ones that are subscribed before it, or are about to be.
+            val inheritedFrom = relatedModels.firstOrNull { related ->
+                related.isSubscribedTo(address as SubscriptionAddress) ||
+                        subscribed.any { it.first === related && it.second == address }
+            }
+            subscribed += this@tasks to address
+            addAll(
+                if (inheritedFrom == null) tasks else tasks.map {
+                    (it as ConfigTask).copy(
+                        status = TaskStatus.AlreadyApplied(
+                            "Already subscribed through ${inheritedFrom.name()}"
+                        ),
+                        alreadyApplied = "Already subscribed through ${inheritedFrom.name()}"
+                    )
+                }
+            )
+        }
     }
     val publish = preset.publish?.takeUnless { it.isCanceled }
     if (supportsModelPublication && publish != null) {
@@ -257,13 +287,12 @@ private fun Node.settingsTasks(node: Node): List<MeshTask> = buildList {
                 relayRetransmit?.let { it.count to it.interval } ==
                 node.relayRetransmit?.let { it.count to it.interval })
         if (supported && !same) {
-            val retransmit = relayRetransmit
-            if (enabled && retransmit != null) {
-                add(
-                    "Enable relay with ${retransmit.count} x ${retransmit.interval} ms",
-                    ConfigRelaySet(count = retransmit.count, interval = retransmit.interval)
-                )
-            } else add("Disable relay", ConfigRelaySet())
+            val retransmit = relayRetransmit ?: node.relayRetransmit
+            if (!enabled) add("Disable relay", ConfigRelaySet())
+            else if (retransmit != null) add(
+                "Enable relay with ${retransmit.count} x ${retransmit.interval} ms",
+                ConfigRelaySet(count = retransmit.count, interval = retransmit.interval)
+            )
         }
     }
     features.proxy?.state.toEnabled()
@@ -288,4 +317,69 @@ private fun FeatureState?.canChangeTo(enabled: Boolean) = when (this) {
     null, FeatureState.Unsupported -> false
     FeatureState.Enabled -> !enabled
     FeatureState.Disabled -> enabled
+}
+
+/** Period of heartbeat subscriptions set by a preset, which the database does not store. */
+private const val HEARTBEAT_SUBSCRIPTION_PERIOD_LOG: UByte = 0x11u
+
+/** Tasks that set the heartbeat publication and subscription of the [node] to the ones of this node. */
+private fun Node.heartbeatTasks(
+    node: Node,
+    network: MeshNetwork,
+    knownKeys: List<Int>,
+    warnings: MutableList<PresetWarning>,
+): List<MeshTask> = buildList {
+    heartbeatPublication?.takeIf { it.isEnabled && it != node.heartbeatPublication }?.let { pub ->
+        val key = network.networkKeys.firstOrNull { it.index == pub.index }
+        when {
+            key == null -> warnings += PresetWarning(
+                PresetWarningSubject.NetworkKey,
+                "Network Key ${pub.index} of the heartbeat publication does not exist in the network"
+            )
+
+            !node.knows(key) && pub.index.toInt() !in knownKeys -> warnings += PresetWarning(
+                PresetWarningSubject.NetworkKey,
+                "The node does not know Network Key ${pub.index} of the heartbeat publication"
+            )
+
+            else -> add(
+                ConfigTask(
+                    icon = Icons.Outlined.MonitorHeart,
+                    label = "Set heartbeat publication to 0x${
+                        pub.address.address.toHexString(format = HexFormat.UpperCase)
+                    }",
+                    message = ConfigHeartbeatPublicationSet(
+                        networkKeyIndex = pub.index,
+                        destination = pub.address,
+                        // Publish indefinitely, if it is periodic.
+                        countLog = if (pub.periodLog > 0u) 0xFFu else 0u,
+                        periodLog = pub.periodLog,
+                        ttl = pub.ttl,
+                        features = pub.features
+                    ),
+                    target = node
+                )
+            )
+        }
+    }
+    heartbeatSubscription?.takeIf { sub ->
+        sub.source !is UnassignedAddress && sub.destination !is UnassignedAddress &&
+                (sub.source != node.heartbeatSubscription?.source ||
+                        sub.destination != node.heartbeatSubscription?.destination)
+    }?.let { sub ->
+        add(
+            ConfigTask(
+                icon = Icons.Outlined.MonitorHeart,
+                label = "Subscribe to heartbeats from 0x${
+                    sub.source.address.toHexString(format = HexFormat.UpperCase)
+                } to 0x${sub.destination.address.toHexString(format = HexFormat.UpperCase)}",
+                message = ConfigHeartbeatSubscriptionSet(
+                    source = sub.source,
+                    destination = sub.destination,
+                    periodLog = HEARTBEAT_SUBSCRIPTION_PERIOD_LOG
+                ),
+                target = node
+            )
+        )
+    }
 }
