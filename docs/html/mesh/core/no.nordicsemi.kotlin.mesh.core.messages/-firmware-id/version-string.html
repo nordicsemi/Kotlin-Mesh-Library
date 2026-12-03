@@ -38,7 +38,7 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">1.8.1
+        <div class="library-version" id="library-version">1.9.0
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
@@ -94,7 +94,7 @@
   <div class="cover ">
     <h1 class="cover"><span>version</span><wbr><span><span>String</span></span></h1>
   </div>
-  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="version-string.html">versionString</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></div><p class="paragraph">Returns the version string in the format <code class="lang-kotlin">major.minor.revision+build</code>, skipping the build number if it is 0.</p><p class="paragraph">If the <a href="../../../../mesh/core/no.nordicsemi.kotlin.mesh.core.messages/-firmware-id/--root--.html">version</a> is 1, 2, 4 or 8 bytes long it is interpreted as: (UInt8, UInt8, UInt16, UInt32).</p><p class="paragraph">If <a href="../../../../mesh/core/no.nordicsemi.kotlin.mesh.core.messages/-firmware-id/--root--.html">version</a> is empty, <code class="lang-kotlin">null</code> is returned. If the number of bytes is different from 1, 2, 4 or 8, the <code class="lang-kotlin">version</code> is returned as a hex string with "0x" prefix.</p></div></div>
+  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="version-string.html">versionString</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></div><p class="paragraph">Returns the version string in the format <code class="lang-kotlin">major.minor.revision+build</code>, skipping the build number if it is 0.</p><p class="paragraph">If the <a href="version.html">version</a> is 1, 2, 4 or 8 bytes long it is interpreted as: (UInt8, UInt8, UInt16, UInt32).</p><p class="paragraph">If <a href="version.html">version</a> is empty, <code class="lang-kotlin">null</code> is returned. If the number of bytes is different from 1, 2, 4 or 8, the <code class="lang-kotlin">version</code> is returned as a hex string with "0x" prefix.</p></div></div>
 </div>
     <div class="footer">
         <div class="footer--container">

@@ -38,7 +38,7 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">1.8.1
+        <div class="library-version" id="library-version">1.9.0
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
@@ -193,7 +193,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="negative-tolerance.html">negativeTolerance</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-u-short/index.html">UShort</a></div><div class="brief "><p class="paragraph">A 12-bit value representing the magnitude of a possible negative                                   error associated with the measurements that the sensor is                                   reporting, where the error can be calculated as                                   100% * tolerance / 4095`. A tolerance of 0 is to be interpreted                                   as "unspecified".</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="negative-tolerance.html">negativeTolerance</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-u-short/index.html">UShort</a></div><div class="brief "><p class="paragraph">A 12-bit value representing the magnitude of a possible negative                                   error associated with the measurements that the sensor is                                   reporting, where the error can be calculated as                                   100% * tolerance / 4095<code class="lang-kotlin">. A tolerance of 0 is to be interpreted                                   as "unspecified". @property samplingFunction       The averaging operation or type of sampling function applied                                   to the measured value. @property measurementPeriodValue An 8-bit value </code>n<code class="lang-kotlin">representing the averaging time span,                                   accumulation time, or measurement period over which the                                   measurement is taken, where the represented value is equal to                                   </code>1.1^(n-64)<code class="lang-kotlin">seconds. The value 0 indicates that the period is                                   not available or is not applicable. @property updateIntervalValue    An 8-bit value </code>n<code class="lang-kotlin">determining the interval between internal                                   refreshes of the measurement, where the represented value is                                   equal to </code>1.1^(n-64)` seconds. The value 0 indicates that the                                   interval is not available or is not applicable.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -223,7 +223,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="property.html">property</a><span class="token operator">: </span><a href="../-device-property/index.html">DeviceProperty</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The Device Property describing the meaning and the format of the data reported by the sensor, or <code class="lang-kotlin">null</code> when <a href="../../../../mesh/core/no.nordicsemi.kotlin.mesh.core.messages/-sensor-descriptor/--root--.html">propertyId</a> is not known to this library.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="property.html">property</a><span class="token operator">: </span><a href="../-device-property/index.html">DeviceProperty</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The Device Property describing the meaning and the format of the data reported by the sensor, or <code class="lang-kotlin">null</code> when <a href="property-id.html">propertyId</a> is not known to this library.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -253,7 +253,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="sampling-function.html">samplingFunction</a><span class="token operator">: </span><a href="../-sensor-sampling-function/index.html">SensorSamplingFunction</a></div><div class="brief "><p class="paragraph">The averaging operation or type of sampling function applied                                   to the measured value.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mesh:core/main"><div class="symbol monospace"><span class="token keyword">val </span><a href="sampling-function.html">samplingFunction</a><span class="token operator">: </span><a href="../-sensor-sampling-function/index.html">SensorSamplingFunction</a></div></div></div>
                 </div>
               </div>
             </div>
