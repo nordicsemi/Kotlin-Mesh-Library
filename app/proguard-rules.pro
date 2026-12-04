@@ -1,24 +1,11 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.kts.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 is enabled for release builds by the Nordic application convention plugin.
+# Keep the stack traces readable once uploaded mapping.txt is used to retrace them.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Stored in the saved navigation back stack and (de)serialized by name.
 -keep class no.nordicsemi.android.nrfmesh.core.navigation.ClickableSetting { *; }
--keep class no.nordicsemi.kotlin.mesh.** { *; }
--dontwarn no.nordicsemi.kotlin.mesh.**
+
+# HealthFault.label() derives the text shown to the user from the simple name of the fault
+# class, so the names of the HealthFault subclasses must survive obfuscation.
+-keepnames class * extends no.nordicsemi.kotlin.mesh.core.messages.health.HealthFault
