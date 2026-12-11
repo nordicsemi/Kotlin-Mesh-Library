@@ -36,7 +36,7 @@
     <string name="label_element">Element %1$d</string>
     <string name="label_element_with_address">%1$s (%2$s)</string>
     <string name="label_presets">Presets</string>
-    <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node, and only what the node does not have already is sent. Groups that don\'t exist in the network are created.</string>
+    <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node.</string>
     <string name="label_apply_from_nodes">Apply from Nodes</string>
     <string name="label_no_nodes">No other nodes with a known configuration.</string>
     <string name="label_default_presets">Default</string>
@@ -53,4 +53,15 @@
     </plurals>
     <string name="label_preset_summary">%1$s, %2$s</string>
     <string name="label_preset_no_configuration_required">The node is already configured as in the preset.</string>
+    <string name="action_apply">Apply</string>
+    <string name="label_preset">Preset</string>
+    <string name="label_key_missing">Application Key %1$d is not in the network.</string>
+    <string name="label_key_on_node">Already on the node.</string>
+    <string name="label_key_sent_to_node">Sent to the node when it is needed.</string>
+    <string name="label_group_exists">0x%1$s is already in the network.</string>
+    <string name="label_group_created">Will be created with the address 0x%1$s.</string>
+    <string name="label_group_created_no_range">Will be created with the address 0x%1$s. %2$s has no group range.</string>
+    <string name="label_suggested_range">Suggested range %1$s</string>
+    <string name="label_suggested_range_rationale">%1$d addresses that no other provisioner uses. Allocate it to %2$s to use a group range.</string>
+    <string name="action_allocate_range">Allocate range</string>
 </resources>

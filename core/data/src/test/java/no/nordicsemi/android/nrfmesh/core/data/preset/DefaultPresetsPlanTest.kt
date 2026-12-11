@@ -11,9 +11,10 @@ import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigAp
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigModelAppBind
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigModelPublicationSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigModelSubscriptionAdd
+import no.nordicsemi.kotlin.mesh.core.model.GroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.GroupRange
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Node
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,7 +30,7 @@ class DefaultPresetsPlanTest {
     }
     private val group = 0xC000.toUShort()
 
-    private fun source(name: String) = File("src/main/assets/presets/$name.json").readText()
+    private fun source(name: String) = DefaultPresets.json(name = name, group = GroupAddress(group.toInt()))
 
     private fun preset(name: String) =
         NodePreset(id = name, node = NodeConfiguration.decode(source(name)))
@@ -100,7 +101,31 @@ class DefaultPresetsPlanTest {
     fun applyingThePresetsTwiceCreatesTheGroupOnlyOnce() {
         val first = preset("Mesh Control").plan(blankNode("Mesh Control"))
         assertEquals(1, first.createdGroups.size)
+        assertTrue(first.createGroups(network).isEmpty())
         val second = preset("Mesh Light").plan(blankNode("Mesh Light"))
         assertTrue(second.createdGroups.isEmpty(), second.createdGroups.toString())
+    }
+
+    @Test
+    fun groupOutsideTheRangeOfTheProvisionerIsUsedAsItIs() {
+        val provisioner = checkNotNull(network.localProvisioner)
+        network.provisioners.forEach { other ->
+            other.allocatedGroupRanges.toList().forEach { other.remove(it) }
+        }
+        provisioner.allocate(GroupRange(GroupAddress(0xC100), GroupAddress(0xC1FF)))
+        val light = preset("Mesh Light").plan(blankNode("Mesh Light"))
+        assertEquals(listOf("C000"), light.createdGroups.map { it.name })
+        val subscriptions = light.tasks.filterIsInstance<ConfigTask>()
+            .map { it.message }.filterIsInstance<ConfigModelSubscriptionAdd>()
+        assertEquals(4, subscriptions.size)
+        assertTrue(subscriptions.all { it.address == group })
+        assertTrue(light.createGroups(network).isEmpty())
+        // The control preset publishes to the same group, so it uses the group that was created.
+        val control = preset("Mesh Control").plan(blankNode("Mesh Control"))
+        assertTrue(control.createdGroups.isEmpty(), control.createdGroups.toString())
+        val publications = control.tasks.filterIsInstance<ConfigTask>()
+            .map { it.message }.filterIsInstance<ConfigModelPublicationSet>()
+        assertEquals(4, publications.size)
+        assertTrue(publications.all { it.publish.address.address == group })
     }
 }

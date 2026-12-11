@@ -22,21 +22,20 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresetsViewModelTest {
 
-    /** The presets of the app are used as the files of the saved presets as well. */
-    private val assets = File("../../core/data/src/main/assets/presets")
     private val directory = File.createTempFile("presets", "").apply { delete() }
     private val user = File(directory, "user")
-    private val store = NodePresetStore(
-        storage = DirectoryPresetStorage(user),
-        defaults = DirectoryPresetStorage(assets)
-    )
+    private val store = NodePresetStore(storage = DirectoryPresetStorage(user))
+
+    /** The presets of the app, which are also used as the nodes of the saved presets. */
+    private val light get() = store.defaultPresets().first { it.name == "Mesh Light" }
+    private val control get() = store.defaultPresets().first { it.name == "Mesh Control" }
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         user.mkdirs()
-        File(assets, "Mesh Light.json").copyTo(File(user, "Fixture.json"))
-        File(assets, "Mesh Control.json").copyTo(File(user, "Control.json"))
+        store.save(node = light.node, name = "Fixture")
+        store.save(node = control.node, name = "Control")
     }
 
     @AfterTest
@@ -45,7 +44,7 @@ class PresetsViewModelTest {
         directory.deleteRecursively()
     }
 
-    private fun viewModel() = PresetsViewModel(presetStore = store)
+    private fun viewModel() = PresetsViewModel(presetStore = store, network = { null })
 
     /** The presets are read on another thread, so wait until the list has the expected size. */
     private fun PresetsViewModel.waitForPresets(count: Int): List<NodePreset> = runBlocking {
@@ -77,15 +76,13 @@ class PresetsViewModelTest {
         viewModel.waitForPresets(2).forEach { viewModel.delete(it) }
         viewModel.waitForPresets(0)
         assertEquals(2, viewModel.defaults.value.size)
-        assertTrue(File(assets, "Mesh Light.json").exists())
-        assertTrue(File(assets, "Mesh Control.json").exists())
     }
 
     @Test
     fun refreshPicksUpPresetsSavedAfterwards() {
         val viewModel = viewModel()
         viewModel.waitForPresets(2)
-        File(assets, "Mesh Light.json").copyTo(File(user, "Another.json"))
+        store.save(node = light.node, name = "Another")
         viewModel.refresh()
         assertTrue(viewModel.waitForPresets(3).any { it.id == "Another" })
     }

@@ -26,7 +26,10 @@ import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
 import no.nordicsemi.android.nrfmesh.core.data.configurator.compositionDataTask
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetGroups
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarning
+import no.nordicsemi.android.nrfmesh.core.data.preset.createGroups
+import no.nordicsemi.android.nrfmesh.core.data.preset.groups
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import no.nordicsemi.android.nrfmesh.core.data.preset.plan
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
@@ -83,6 +86,8 @@ internal data class QuickConfigurationUiState(
     val presetSource: PresetSource = PresetSource.Saved,
     /** Other nodes of the network whose configuration can be applied to the node. */
     val sourceNodes: List<Node> = emptyList(),
+    /** How the groups of the selected preset are placed in the network. */
+    val presetGroups: PresetGroups? = null,
     /** Parts of the selected preset that cannot be applied to the node. */
     val presetWarnings: List<PresetWarning> = emptyList(),
     val tasks: List<MeshTask> = emptyList(),
@@ -98,7 +103,7 @@ internal data class QuickConfigurationUiState(
 
     /** The same state with presets from another [source], which clears the selected preset. */
     fun withPresetSource(source: PresetSource) =
-        if (presetSource == source) this else copy(presetSource = source, selectedPreset = null)
+        if (presetSource == source) this else copy(presetSource = source, selectedPreset = null, presetGroups = null)
 
     /** Models of the node that support the operation of the current [mode]. */
     val models: List<Model>
@@ -150,7 +155,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 publishKey = network?.applicationKeys?.firstOrNull(),
                 groups = network?.groups.orEmpty(),
                 presets = presetStore.presets(),
-                defaultPresets = presetStore.defaultPresets(),
+                defaultPresets = presetStore.defaultPresets(network = network),
                 sourceNodes = network?.presetSourceNodes(target = Uuid.parse(uuidString = uuid)).orEmpty()
             )
         }
@@ -169,14 +174,34 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
 
     fun onModeSelected(mode: QuickConfigurationMode) = uiState.update { it.withMode(mode) }
 
-    fun onPresetSelected(preset: NodePreset) = uiState.update { it.copy(selectedPreset = preset) }
+    fun onPresetSelected(preset: NodePreset) = selectPreset(preset)
+
+    /** Selects the [preset] and works out how its groups are placed in the network. */
+    private fun selectPreset(preset: NodePreset) = uiState.update {
+        it.copy(
+            selectedPreset = preset,
+            presetGroups = repository.meshNetwork?.let { network -> preset.groups(network = network) }
+        )
+    }
+
+    /** Allocates the suggested group range to the local provisioner and checks the groups again. */
+    fun onAllocateRangeClicked() {
+        val network = repository.meshNetwork ?: return
+        val provisioner = network.localProvisioner ?: return
+        val range = uiState.value.presetGroups?.suggestedRange ?: return
+        runCatching { provisioner.allocate(range = range) }.onSuccess {
+            repository.save()
+            uiState.update { state ->
+                state.copy(presetGroups = state.selectedPreset?.groups(network = network))
+            }
+        }
+    }
 
     /** Switches between the saved presets and the nodes, which clears what was selected. */
     fun onPresetSourceChanged(source: PresetSource) = uiState.update { it.withPresetSource(source) }
 
     /** Selects the configuration of another [node] to be applied. */
-    fun onSourceNodeSelected(node: Node) =
-        uiState.update { it.copy(selectedPreset = presetStore.presetOf(node)) }
+    fun onSourceNodeSelected(node: Node) = selectPreset(presetStore.presetOf(node))
 
     fun onKeyToggled(key: ApplicationKey) = uiState.update {
         it.copy(selectedKeys = it.selectedKeys.toggle(key))
@@ -353,14 +378,18 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 messenger.clear()
             }
             val plan = preset.plan(node = node)
-            // The groups that the preset needed were created in the network.
+            // The groups that the preset needs are created in the network before the tasks run.
+            val failures = node.network?.let { plan.createGroups(network = it) }.orEmpty()
             if (plan.createdGroups.isNotEmpty()) {
                 uiState.update { it.copy(groups = node.network?.groups.orEmpty()) }
                 repository.save()
             }
             plan.tasks.forEach(messenger::enqueueTask)
             uiState.update {
-                it.copy(nothingToConfigure = plan.tasks.isEmpty(), presetWarnings = plan.warnings)
+                it.copy(
+                    nothingToConfigure = plan.tasks.isEmpty(),
+                    presetWarnings = plan.warnings + failures
+                )
             }
             messenger.execute()
         }

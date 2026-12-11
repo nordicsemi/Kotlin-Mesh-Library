@@ -1,44 +1,11 @@
 package no.nordicsemi.android.nrfmesh.feature.quickconfiguration
 
-import no.nordicsemi.android.nrfmesh.core.data.configurator.describe
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.res.painterResource
-import no.nordicsemi.android.common.ui.view.CircularIcon
-import no.nordicsemi.android.nrfmesh.core.ui.MeshItem
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
-import no.nordicsemi.android.nrfmesh.core.ui.MeshAlertDialog
-import no.nordicsemi.android.nrfmesh.core.common.Utils.describe
-import no.nordicsemi.android.nrfmesh.core.common.name
-import no.nordicsemi.android.nrfmesh.core.ui.MeshIconButton
-import no.nordicsemi.android.nrfmesh.core.ui.MeshMessageStatusDialog
-import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -60,69 +27,97 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddLink
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.GroupWork
-import androidx.compose.material.icons.outlined.Publish
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeviceHub
+import androidx.compose.material.icons.outlined.GroupWork
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Publish
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Warning
-import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
-import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarningSubject
-import androidx.compose.material.icons.outlined.DeviceHub
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.outlined.Check
-import no.nordicsemi.android.nrfmesh.core.ui.errorColor
-import no.nordicsemi.android.nrfmesh.core.ui.successColor
-import no.nordicsemi.android.nrfmesh.core.ui.warningColor
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
+import no.nordicsemi.android.common.ui.view.CircularIcon
 import no.nordicsemi.android.common.ui.view.NordicAppBar
+import no.nordicsemi.android.nrfmesh.core.common.Utils.describe
+import no.nordicsemi.android.nrfmesh.core.common.name
 import no.nordicsemi.android.nrfmesh.core.data.configurator.TaskStatus
 import no.nordicsemi.android.nrfmesh.core.data.name
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetGroupAction
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarningSubject
+import no.nordicsemi.android.nrfmesh.core.data.preset.sortedBy
 import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
+import no.nordicsemi.android.nrfmesh.core.ui.ListSort
+import no.nordicsemi.android.nrfmesh.core.ui.MeshIconButton
+import no.nordicsemi.android.nrfmesh.core.ui.MeshItem
+import no.nordicsemi.android.nrfmesh.core.ui.MeshMessageStatusDialog
 import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
+import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedButton
 import no.nordicsemi.android.nrfmesh.core.ui.Row
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
+import no.nordicsemi.android.nrfmesh.core.ui.SortableSectionTitle
+import no.nordicsemi.android.nrfmesh.core.ui.errorColor
 import no.nordicsemi.android.nrfmesh.core.ui.isCompactWidth
-import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
+import no.nordicsemi.android.nrfmesh.core.ui.successColor
+import no.nordicsemi.android.nrfmesh.core.ui.warningColor
 import no.nordicsemi.android.nrfmesh.feature.model.common.ApplicationKeys
 import no.nordicsemi.android.nrfmesh.feature.model.common.Destination
 import no.nordicsemi.android.nrfmesh.feature.model.common.FriendshipCredential
 import no.nordicsemi.android.nrfmesh.feature.model.common.PeriodicPublishingInterval
 import no.nordicsemi.android.nrfmesh.feature.model.common.RetransmissionCountAndInterval
 import no.nordicsemi.android.nrfmesh.feature.model.common.Ttl
+import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.Credentials
 import no.nordicsemi.kotlin.mesh.core.model.FixedGroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.Group
+import no.nordicsemi.kotlin.mesh.core.model.GroupRange
+import no.nordicsemi.kotlin.mesh.core.model.Model
+import no.nordicsemi.kotlin.mesh.core.model.Node
 import no.nordicsemi.kotlin.mesh.core.model.PublicationAddress
 import no.nordicsemi.kotlin.mesh.core.model.PublishPeriod
 import no.nordicsemi.kotlin.mesh.core.model.Retransmit
-import no.nordicsemi.kotlin.mesh.core.model.Group
-import no.nordicsemi.kotlin.mesh.core.model.Model
-import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,6 +144,7 @@ internal fun QuickConfigurationScreen(
     onAllGroupsToggled: () -> Unit,
     onAddKeyClicked: () -> Unit,
     onAddGroupClicked: () -> Unit,
+    onAllocateRangeClicked: () -> Unit,
     onApplyPressed: () -> Unit,
     onRetryPressed: () -> Unit,
     onFailureDismissed: () -> Unit,
@@ -165,6 +161,7 @@ internal fun QuickConfigurationScreen(
         QuickConfigurationStep.Type -> false
         QuickConfigurationStep.Selection -> uiState.hasSelection
         QuickConfigurationStep.Models -> uiState.selectedModels.isNotEmpty()
+        QuickConfigurationStep.Review -> true
         QuickConfigurationStep.Configuration -> false
     }
     // The dialog ignores the system back by default. On the first step nothing has been started
@@ -175,6 +172,11 @@ internal fun QuickConfigurationScreen(
             QuickConfigurationStep.Type -> onClose()
             QuickConfigurationStep.Selection, QuickConfigurationStep.Models -> scope.launch {
                 pagerState.requestScrollToPage(page = pagerState.currentPage - 1)
+            }
+
+            // The review of a preset follows the selection, as there are no models to select.
+            QuickConfigurationStep.Review -> scope.launch {
+                pagerState.requestScrollToPage(page = pagerState.currentPage - 2)
             }
 
             QuickConfigurationStep.Configuration -> Unit
@@ -275,6 +277,11 @@ internal fun QuickConfigurationScreen(
                                 onAllModelsToggled = onAllModelsToggled
                             )
 
+                            QuickConfigurationStep.Review -> ReviewPage(
+                                uiState = uiState,
+                                onAllocateRangeClicked = onAllocateRangeClicked
+                            )
+
                             QuickConfigurationStep.Configuration -> ConfigurationPage(
                                 uiState,
                                 scrollState,
@@ -324,28 +331,36 @@ internal fun QuickConfigurationScreen(
                                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
                                 onClick = dropUnlessResumed {
                                     scope.launch {
-                                        pagerState.requestScrollToPage(page = pagerState.currentPage - 1)
+                                        // A preset skips the models, so it is reviewed right after it
+                                        // is selected.
+                                        pagerState.requestScrollToPage(
+                                            page = pagerState.currentPage -
+                                                    if (currentStep == QuickConfigurationStep.Review) 2 else 1
+                                        )
                                     }
                                 }
                             )
+                            val isReview = currentStep == QuickConfigurationStep.Review
                             ButtonRow(
-                                text = stringResource(R.string.label_next),
-                                icon = Icons.AutoMirrored.Outlined.ArrowForward,
-                                iconAtEnd = true,
+                                text = stringResource(if (isReview) R.string.action_apply else R.string.label_next),
+                                icon = if (isReview) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.ArrowForward,
+                                iconAtEnd = !isReview,
+                                color = successColor.takeIf { isReview },
                                 enabled = canProceed,
                                 onClick = dropUnlessResumed {
-                                    // A preset applies to the whole node, so there are no models to
-                                    // select and the tasks are created and executed right away.
-                                    val isPreset = currentStep == QuickConfigurationStep.Selection &&
-                                            uiState.mode == QuickConfigurationMode.Preset
                                     // The tasks are created and executed when the last page is shown.
-                                    if (currentStep == QuickConfigurationStep.Models || isPreset) {
+                                    // A preset is reviewed first, and has no models to select.
+                                    val isPreset = uiState.mode == QuickConfigurationMode.Preset
+                                    val pages = when (currentStep) {
+                                        QuickConfigurationStep.Selection -> if (isPreset) 2 else 1
+                                        QuickConfigurationStep.Models -> 2
+                                        else -> 1
+                                    }
+                                    if (currentStep == QuickConfigurationStep.Models || isReview) {
                                         onApplyPressed()
                                     }
                                     scope.launch {
-                                        pagerState.requestScrollToPage(
-                                            page = pagerState.currentPage + if (isPreset) 2 else 1
-                                        )
+                                        pagerState.requestScrollToPage(page = pagerState.currentPage + pages)
                                     }
                                 }
                             )
@@ -364,13 +379,18 @@ private fun RowScope.ButtonRow(
     onClick: () -> Unit,
     enabled: Boolean = true,
     iconAtEnd: Boolean = false,
+    color: Color? = null,
 ) {
     OutlinedButton(
         modifier = Modifier
             .widthIn(min = 80.dp)
             .weight(weight = 1f),
         enabled = enabled,
-        onClick = onClick
+        onClick = onClick,
+        colors = if (color != null) ButtonDefaults.outlinedButtonColors(contentColor = color)
+        else ButtonDefaults.outlinedButtonColors(),
+        border = if (color != null && enabled) BorderStroke(width = 1.dp, color = color)
+        else ButtonDefaults.outlinedButtonBorder(enabled = enabled)
     ) {
         if (!iconAtEnd) {
             Icon(imageVector = icon, contentDescription = null)
@@ -405,6 +425,7 @@ private fun SelectionPage(
     onAddKeyClicked: () -> Unit,
     onAddGroupClicked: () -> Unit,
 ) {
+    var presetSort by rememberSaveable { mutableStateOf(ListSort.Modified) }
     when (uiState.mode) {
         QuickConfigurationMode.Preset -> {
             PresetSourceSelector(
@@ -420,7 +441,7 @@ private fun SelectionPage(
                         SectionTitle(title = stringResource(R.string.label_default_presets))
                         uiState.defaultPresets.forEach { preset ->
                             PresetRow(
-                                icon = Icons.Outlined.Tune,
+                                icon = Icons.Outlined.BookmarkBorder,
                                 title = preset.name,
                                 subtitle = null,
                                 elements = preset.elementCount,
@@ -429,25 +450,29 @@ private fun SelectionPage(
                                 onClick = { onPresetSelected(preset) }
                             )
                         }
-                        SectionTitle(title = stringResource(R.string.label_user_presets))
+                        SortableSectionTitle(
+                            title = stringResource(R.string.label_user_presets),
+                            sort = presetSort,
+                            onSortChanged = { presetSort = it }
+                        )
                     }
                     if (uiState.presets.isEmpty() && !hasDefaults) {
                         MeshNoItemsAvailable(
                             modifier = Modifier.fillMaxWidth(),
-                            imageVector = Icons.Outlined.Tune,
+                            imageVector = Icons.Outlined.BookmarkBorder,
                             title = stringResource(R.string.label_no_presets)
                         )
                     } else if (uiState.presets.isEmpty()) {
                         ElevatedCardItem(
-                            imageVector = Icons.Outlined.Tune,
+                            imageVector = Icons.Outlined.BookmarkBorder,
                             title = stringResource(R.string.label_no_presets),
                             subtitle = stringResource(R.string.label_no_user_presets_hint),
                             subtitlesMaxLines = 4
                         )
                     }
-                    uiState.presets.forEach { preset ->
+                    uiState.presets.sortedBy(presetSort).forEach { preset ->
                         PresetRow(
-                            icon = Icons.Outlined.Tune,
+                            icon = Icons.Outlined.BookmarkBorder,
                             title = preset.name,
                             subtitle = null,
                             elements = preset.elementCount,
@@ -697,9 +722,6 @@ private fun ConfigurationPage(
     SectionTitle(title = stringResource(R.string.label_configuration))
     uiState.presetWarnings.forEach {
         ElevatedCardItem(
-            colors = CardDefaults.outlinedCardColors(
-                containerColor = warningColor.copy(alpha = 0.12f)
-            ),
             imageVector = it.subject.icon(),
             imageTint = warningColor,
             title = it.message
@@ -795,11 +817,7 @@ private fun PresetRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val summary = stringResource(
-        R.string.label_preset_summary,
-        pluralStringResource(R.plurals.label_preset_count_elements, elements, elements),
-        pluralStringResource(R.plurals.label_preset_count_models, models, models)
-    )
+    val summary = presetSummary(elements = elements, models = models)
     ElevatedCardItem(
         imageVector = icon,
         title = title,
@@ -814,6 +832,110 @@ private fun PresetRow(
         }
     )
 }
+
+/** How many elements and models a preset has. */
+@Composable
+private fun presetSummary(elements: Int, models: Int) = stringResource(
+    R.string.label_preset_summary,
+    pluralStringResource(R.plurals.label_preset_count_elements, elements, elements),
+    pluralStringResource(R.plurals.label_preset_count_models, models, models)
+)
+
+/**
+ * The page that tells what applying the selected preset does, before anything is sent: the keys
+ * and the groups it needs. The user can allocate a group range here if the provisioner has none.
+ */
+@Composable
+private fun ReviewPage(
+    uiState: QuickConfigurationUiState,
+    onAllocateRangeClicked: () -> Unit,
+) {
+    val preset = uiState.selectedPreset ?: return
+    val node = uiState.node
+    val placement = uiState.presetGroups
+    SectionTitle(title = stringResource(R.string.label_preset))
+    ElevatedCardItem(
+        imageVector = QuickConfigurationMode.Preset.icon(),
+        title = preset.name,
+        subtitle = presetSummary(elements = preset.elementCount, models = preset.modelCount)
+    )
+    if (preset.node.appKeys.isNotEmpty()) {
+        SectionTitle(title = stringResource(R.string.label_application_keys))
+        preset.node.appKeys.forEach { nodeKey ->
+            val key = uiState.applicationKeys.firstOrNull { it.index == nodeKey.index }
+            ElevatedCardItem(
+                colors = if (key == null) CardDefaults.outlinedCardColors(
+                    containerColor = warningColor.copy(alpha = 0.12f)
+                ) else CardDefaults.outlinedCardColors(),
+                imageVector = Icons.Outlined.AddLink,
+                imageTint = if (key == null) warningColor else MaterialTheme.colorScheme.primary,
+                title = key?.name ?: stringResource(
+                    R.string.label_key_missing,
+                    nodeKey.index.toInt()
+                ),
+                subtitle = key?.let {
+                    stringResource(
+                        if (node?.knows(it) == true) R.string.label_key_on_node
+                        else R.string.label_key_sent_to_node
+                    )
+                }
+            )
+        }
+    }
+    if (placement == null || placement.groups.isEmpty()) return
+    val provisioner = placement.provisioner?.name.orEmpty()
+    SectionTitle(title = stringResource(R.string.label_groups))
+    placement.groups.forEach { placed ->
+        val network = node?.network
+        val address = placed.address.address.toHexString(HexFormat.UpperCase)
+        when (placed.action) {
+            PresetGroupAction.Existing -> ElevatedCardItem(
+                imageVector = Icons.Outlined.GroupWork,
+                title = network?.groups?.firstOrNull { it.address == placed.address }?.name ?: address,
+                subtitle = stringResource(R.string.label_group_exists, address)
+            )
+
+            PresetGroupAction.Create -> ElevatedCardItem(
+                imageVector = Icons.Outlined.GroupWork,
+                title = address,
+                subtitle = when {
+                    !placement.hasRange ->
+                        stringResource(R.string.label_group_created_no_range, address, provisioner)
+
+                    else -> stringResource(R.string.label_group_created, address)
+                },
+                subtitlesMaxLines = 3
+            )
+        }
+    }
+    placement.suggestedRange?.let { range ->
+        ElevatedCardItem(
+            imageVector = Icons.Outlined.GroupWork,
+            title = stringResource(R.string.label_suggested_range, range.format()),
+            supportingText = stringResource(
+                R.string.label_suggested_range_rationale,
+                range.high.toInt() - range.low.toInt() + 1,
+                provisioner
+            ),
+            body = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    MeshOutlinedButton(
+                        buttonIcon = Icons.Outlined.Add,
+                        text = stringResource(R.string.action_allocate_range),
+                        onClick = onAllocateRangeClicked
+                    )
+                }
+            }
+        )
+    }
+}
+
+/** A group range as it is shown to the user, for example 0xC000 to 0xC0FF. */
+private fun GroupRange.format() =
+    "0x${low.toHexString(HexFormat.UpperCase)} to 0x${high.toHexString(HexFormat.UpperCase)}"
 
 /** The first page, where the type of the configuration to apply is chosen. */
 @Composable
@@ -851,7 +973,7 @@ private fun QuickConfigurationMode.icon(): ImageVector = when (this) {
     QuickConfigurationMode.Bind -> Icons.Outlined.AddLink
     QuickConfigurationMode.Subscribe -> Icons.Outlined.GroupWork
     QuickConfigurationMode.Publish -> Icons.Outlined.Publish
-    QuickConfigurationMode.Preset -> Icons.Outlined.Tune
+    QuickConfigurationMode.Preset -> Icons.Outlined.Bookmarks
 }
 
 private fun QuickConfigurationMode.label(): Int = when (this) {
