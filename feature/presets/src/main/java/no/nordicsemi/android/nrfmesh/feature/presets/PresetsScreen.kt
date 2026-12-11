@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.SnackbarDuration
@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
@@ -29,11 +30,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.sortedBy
 import no.nordicsemi.android.nrfmesh.core.ui.BottomInsetSpacer
 import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
 import no.nordicsemi.android.nrfmesh.core.ui.SwipeToDeleteBackground
 import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
+import no.nordicsemi.android.nrfmesh.core.ui.ListSort
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
+import no.nordicsemi.android.nrfmesh.core.ui.SortableSectionTitle
 import java.text.DateFormat
 import java.util.Date
 
@@ -50,12 +54,13 @@ fun PresetsScreen(
     // Presets that were swiped away. They are deleted when the snackbar is dismissed, unless the
     // user undoes it.
     var swiped by remember { mutableStateOf(setOf<String>()) }
+    var sort by rememberSaveable { mutableStateOf(ListSort.Modified) }
     // The list may have changed since the screen was last shown.
     LaunchedEffect(Unit) { refresh() }
     if (presets.isEmpty() && defaults.isEmpty()) {
         MeshNoItemsAvailable(
             modifier = Modifier.fillMaxSize(),
-            imageVector = Icons.Outlined.Tune,
+            imageVector = Icons.Outlined.BookmarkBorder,
             title = stringResource(R.string.label_no_presets),
             rationale = stringResource(R.string.label_no_presets_rationale)
         )
@@ -77,25 +82,27 @@ fun PresetsScreen(
                 title = stringResource(R.string.label_presets_default)
             )
             defaults.forEach { PresetItem(preset = it) }
-            SectionTitle(
+            SortableSectionTitle(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp),
-                title = stringResource(R.string.label_presets_user)
+                title = stringResource(R.string.label_presets_user),
+                sort = sort,
+                onSortChanged = { sort = it }
             )
             if (presets.all { it.id in swiped }) {
                 ElevatedCardItem(
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 8.dp),
-                    imageVector = Icons.Outlined.Tune,
+                    imageVector = Icons.Outlined.BookmarkBorder,
                     title = stringResource(R.string.label_no_presets),
                     subtitle = stringResource(R.string.label_no_user_presets_hint),
                     subtitlesMaxLines = 4
                 )
             }
         }
-        presets.forEach { preset ->
+        presets.sortedBy(sort).forEach { preset ->
             key(preset.id) {
                 val dismissState = rememberSwipeToDismissBoxState()
                 AnimatedVisibility(visible = preset.id !in swiped) {
@@ -147,7 +154,7 @@ private fun PresetItem(preset: NodePreset, padded: Boolean = true) {
         modifier = if (padded) Modifier
             .padding(horizontal = 16.dp)
             .padding(bottom = 8.dp) else Modifier,
-        imageVector = Icons.Outlined.Tune,
+        imageVector = Icons.Outlined.BookmarkBorder,
         title = preset.name,
         subtitle = buildString {
             append(
