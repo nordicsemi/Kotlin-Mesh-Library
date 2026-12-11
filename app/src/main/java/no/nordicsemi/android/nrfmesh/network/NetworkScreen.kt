@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -88,6 +89,8 @@ import no.nordicsemi.android.nrfmesh.feature.export.navigation.ExportKey
 import no.nordicsemi.android.nrfmesh.feature.export.navigation.exportEntry
 import no.nordicsemi.android.nrfmesh.feature.groups.navigation.groupsEntry
 import no.nordicsemi.android.nrfmesh.feature.localnode.navigation.localNodeEntry
+import no.nordicsemi.android.nrfmesh.feature.nodes.SavePresetDialogs
+import no.nordicsemi.android.nrfmesh.feature.nodes.R as NodesR
 import no.nordicsemi.android.nrfmesh.feature.nodes.navigation.nodesEntry
 import no.nordicsemi.android.nrfmesh.feature.provisioning.navigation.provisioningEntry
 import no.nordicsemi.android.nrfmesh.feature.proxy.navigation.proxyEntry
@@ -116,6 +119,7 @@ internal fun NetworkScreen(
     isCompactWidth: Boolean = isCompactWidth(),
     resetMeshNetworkUiState: () -> Unit,
     startAttentionTimer: (Node) -> Unit,
+    savePreset: (Node, String) -> String,
     resetMessageState: () -> Unit,
 ) {
     when (uiState.networkState) {
@@ -151,6 +155,7 @@ internal fun NetworkScreen(
                 onImportErrorAcknowledged = onImportErrorAcknowledged,
                 onProvisionerSelectionPrompted = onProvisionerSelectionPrompted,
                 startAttentionTimer = startAttentionTimer,
+                savePreset = savePreset,
                 messageState = uiState.messageState,
                 resetMessageState = resetMessageState,
             )
@@ -188,11 +193,13 @@ private fun NetworkContent(
     topAppBarTitle: String,
     navigateToWizard: () -> Unit,
     startAttentionTimer: (Node) -> Unit,
+    savePreset: (Node, String) -> String,
     messageState: MessageState,
     resetMessageState: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var showResetNetworkDialog by rememberSaveable { mutableStateOf(false) }
+    var presetNodeUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var autoConfigurationHealthServerNode by remember { mutableStateOf<Node?>(null) }
     val identify: (Node) -> Unit = { node ->
         val healthServerModel = node.primaryElement.models.firstOrNull { it.isHealthServer }
@@ -357,6 +364,17 @@ private fun NetworkContent(
                                 enabled = remember(networkVersion, node) {
                                     node.isCompositionDataReceived
                                 },
+                                onClick = { presetNodeUuid = nodeUuid }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkAdd,
+                                    contentDescription = stringResource(NodesR.string.label_save_as_preset)
+                                )
+                            }
+                            IconButton(
+                                enabled = remember(networkVersion, node) {
+                                    node.isCompositionDataReceived
+                                },
                                 onClick = {
                                     navigator.navigate(key = QuickConfigurationKey(nodeUuid = nodeUuid))
                                 }
@@ -378,6 +396,16 @@ private fun NetworkContent(
                 entries = entries,
                 sceneStrategies = sceneStrategies,
                 onBack = navigator::goBack
+            )
+        }
+        presetNodeUuid?.let { uuid ->
+            val presetNode = network.node(Uuid.parse(uuid))
+            if (presetNode == null) presetNodeUuid = null
+            else SavePresetDialogs(
+                nodeName = presetNode.name,
+                count = 1,
+                onDismiss = { presetNodeUuid = null },
+                onSave = { listOf(savePreset(presetNode, it)) }
             )
         }
         if (showResetNetworkDialog) {

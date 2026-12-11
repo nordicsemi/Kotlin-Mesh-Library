@@ -15,7 +15,7 @@ import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Subtitles
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.rounded.Tag
@@ -302,7 +302,7 @@ private fun PresetsRow(isSelected: Boolean, onPresetsPressed: () -> Unit) {
 
             else -> CardDefaults.outlinedCardColors()
         },
-        imageVector = Icons.Outlined.Tune,
+        imageVector = Icons.Outlined.Bookmarks,
         title = stringResource(R.string.label_presets),
         subtitle = stringResource(R.string.label_presets_rationale),
         onClick = onPresetsPressed

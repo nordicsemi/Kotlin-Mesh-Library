@@ -42,6 +42,7 @@ fun EntryProviderScope<NavKey>.networkScreenEntry(
         onProvisionerSelectionPrompted = viewModel::onProvisionerSelectionPrompted,
         resetMeshNetworkUiState = viewModel::resetMeshNetworkUiState,
         startAttentionTimer = viewModel::startAttentionTimer,
+        savePreset = viewModel::savePreset,
         resetMessageState = viewModel::resetMessageState
     )
 }
