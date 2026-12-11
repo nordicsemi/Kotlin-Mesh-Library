@@ -1,5 +1,6 @@
 package no.nordicsemi.android.nrfmesh.core.data.preset
 
+import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import java.io.File
 
@@ -13,7 +14,8 @@ import java.io.File
  * A file that cannot be read is ignored, so one damaged file does not affect the other presets.
  *
  * @param storage   Where the files are kept.
- * @param defaults  Where the presets that come with the app are, if there are any. They are read only.
+ * @param defaults  Where further presets that come with the app are, if there are any. They are read
+ *                  only. The Mesh Light and Mesh Control presets are not kept in files.
  */
 class NodePresetStore(
     private val storage: PresetStorage,
@@ -23,12 +25,17 @@ class NodePresetStore(
     /** Keeps the files in a [directory], which is created when the first preset is saved. */
     constructor(directory: File) : this(DirectoryPresetStorage(directory))
 
-    /** The presets that come with the app, sorted by name. */
-    fun defaultPresets(): List<NodePreset> = defaults?.files().orEmpty()
-        .mapNotNull { file ->
-            decode("$DEFAULT_PREFIX${file.id}", 0L, file.read())?.copy(isDefault = true)
-        }
-        .sortedBy { it.name.lowercase() }
+    /**
+     * The presets that come with the app, sorted by name. Mesh Light and Mesh Control use the first
+     * address of the group range of the provisioner of the [network], so they don't need to be
+     * remapped.
+     */
+    fun defaultPresets(network: MeshNetwork? = null): List<NodePreset> = (
+            DefaultPresets.create(group = DefaultPresets.groupOf(network = network)) +
+                    defaults?.files().orEmpty().mapNotNull { file ->
+                        decode("$DEFAULT_PREFIX${file.id}", 0L, file.read())?.copy(isDefault = true)
+                    }
+            ).sortedBy { it.name.lowercase() }
 
     /** The presets saved by the user, the most recently saved first. */
     fun presets(): List<NodePreset> = storage.files()
@@ -78,7 +85,7 @@ class NodePresetStore(
         NodePreset(id = id, node = NodeConfiguration.decode(checkNotNull(content)), savedAt = savedAt)
     }.getOrNull()
 
-    private companion object {
+    internal companion object {
         const val MAX_NAME_LENGTH = 80
 
         /** Tells the presets of the app apart from the saved ones, which may have the same name. */

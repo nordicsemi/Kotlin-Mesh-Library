@@ -9,14 +9,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
+import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import javax.inject.Inject
 
 @HiltViewModel
-class PresetsViewModel @Inject internal constructor(
+class PresetsViewModel internal constructor(
     private val presetStore: NodePresetStore,
+    private val network: () -> MeshNetwork?,
 ) : ViewModel() {
+
+    @Inject
+    internal constructor(
+        presetStore: NodePresetStore,
+        repository: CoreDataRepository,
+    ) : this(presetStore = presetStore, network = { repository.meshNetwork })
 
     private val _presets = MutableStateFlow<List<NodePreset>>(emptyList())
 
@@ -35,7 +44,7 @@ class PresetsViewModel @Inject internal constructor(
     /** Reads the presets again, as they may have been saved since. */
     fun refresh() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { presetStore.defaultPresets() to presetStore.presets() }
+            withContext(Dispatchers.IO) { presetStore.defaultPresets(network = network()) to presetStore.presets() }
                 .let { (defaults, presets) ->
                     _defaults.value = defaults
                     _presets.value = presets

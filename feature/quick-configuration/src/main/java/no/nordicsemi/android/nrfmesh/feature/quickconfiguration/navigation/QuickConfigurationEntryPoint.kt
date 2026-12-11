@@ -52,6 +52,7 @@ fun EntryProviderScope<NavKey>.quickConfigurationEntry(onFinished: () -> Unit) {
             onAllGroupsToggled = viewModel::onAllGroupsToggled,
             onAddKeyClicked = viewModel::onAddKeyClicked,
             onAddGroupClicked = viewModel::onAddGroupClicked,
+            onAllocateRangeClicked = viewModel::onAllocateRangeClicked,
             onApplyPressed = viewModel::onApplyPressed,
             onRetryPressed = viewModel::onRetryPressed,
             onFailureDismissed = viewModel::onFailureDismissed,

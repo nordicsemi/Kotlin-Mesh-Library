@@ -5,6 +5,9 @@ internal enum class QuickConfigurationStep {
     Type,
     Selection,
     Models,
+
+    /** Tells what applying a preset does, before it is applied. */
+    Review,
     Configuration;
 
     companion object {

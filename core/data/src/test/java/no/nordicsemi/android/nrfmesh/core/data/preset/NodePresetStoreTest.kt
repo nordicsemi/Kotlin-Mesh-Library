@@ -97,21 +97,19 @@ class NodePresetStoreTest {
         source.save(node = node, name = "Alpha")
         val withDefaults = NodePresetStore(DirectoryPresetStorage(File(directory, "presets")), DirectoryPresetStorage(defaults))
         withDefaults.save(node = node, name = "Alpha")
-        assertEquals(listOf("Alpha", "Beta"), withDefaults.defaultPresets().map { it.name })
+        // Mesh Light and Mesh Control are made by the app, so they come with the ones in the files.
+        assertEquals(listOf("Alpha", "Beta", "Mesh Control", "Mesh Light"), withDefaults.defaultPresets().map { it.name })
         assertTrue(withDefaults.defaultPresets().all { it.isDefault && it.id.startsWith("default:") })
         // Saved presets are not mixed with them, and clearing does not touch them.
         assertEquals(listOf("Alpha"), withDefaults.presets().map { it.name })
         assertTrue(withDefaults.presets().none { it.isDefault })
         withDefaults.clear()
-        assertEquals(2, withDefaults.defaultPresets().size)
+        assertEquals(4, withDefaults.defaultPresets().size)
     }
 
     @Test
     fun presetsOfTheAppAreValidAndShareTheGroupAndTheKey() {
-        val store = NodePresetStore(
-            storage = DirectoryPresetStorage(File(directory, "presets")),
-            defaults = DirectoryPresetStorage(File("src/main/assets/presets"))
-        )
+        val store = NodePresetStore(storage = DirectoryPresetStorage(File(directory, "presets")))
         val defaults = store.defaultPresets().associateBy { it.name }
         assertEquals(setOf("Mesh Light", "Mesh Control"), defaults.keys)
         val models = defaults.values.flatMap { preset -> preset.node.elements.flatMap { it.models } }

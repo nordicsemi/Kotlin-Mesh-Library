@@ -39,7 +39,6 @@ import no.nordicsemi.kotlin.mesh.core.model.HeartbeatPublication
 import no.nordicsemi.kotlin.mesh.core.model.MeshAddress
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.Node
-import no.nordicsemi.kotlin.mesh.core.model.PrimaryGroupAddress
 import no.nordicsemi.kotlin.mesh.core.model.PublicationAddress
 import no.nordicsemi.kotlin.mesh.core.model.SubscriptionAddress
 import no.nordicsemi.kotlin.mesh.core.model.VirtualAddress
@@ -59,8 +58,8 @@ data class PresetWarning(val subject: PresetWarningSubject, val message: String)
  * The result of planning how to apply a [NodePreset] to a node.
  *
  * @property tasks          Tasks to execute, in order.
- * @property createdGroups  Groups that did not exist in the network and were created. The network
- *                          must be saved if this is not empty.
+ * @property createdGroups  Groups that don't exist in the network and have to be created before the
+ *                          tasks are executed, see [createGroups]. The network must be saved after.
  * @property warnings       Parts of the preset that cannot be applied to the node, for example a key
  *                          that does not exist in the network or a model the node does not have.
  */
@@ -74,11 +73,12 @@ data class NodePresetPlan(
  * Plans how to apply this preset to the [node].
  *
  * Keys are matched by index, elements by their position and models by their identifiers. What the
- * node already has is not sent again. Groups that don't exist in the network of the node are
- * created, with their address as their name. Publications are applied as they are, including the
- * ones to a unicast address.
+ * node already has is not sent again. Groups that don't exist in the network of the node are to be
+ * created with the address of the preset, which is also their name, even when the address is not
+ * in the group range of the provisioner. Publications are applied as they are, including the ones to
+ * a unicast address.
  *
- * Planning changes the network when groups are created, but sends nothing.
+ * Planning changes nothing, the groups are added to the network by [createGroups].
  */
 fun NodePreset.plan(node: Node): NodePresetPlan {
     val network = requireNotNull(node.network) { "The node does not belong to a network" }
@@ -94,27 +94,24 @@ fun NodePreset.plan(node: Node): NodePresetPlan {
             )
         }
 
-    // Groups and virtual groups, created when they don't exist.
+    // Groups and virtual groups. The ones that don't exist are created by createGroups.
     val createdGroups = mutableListOf<Group>()
-    val addresses = source.elements.flatMap { it.models }
-        .flatMap { model -> model.subscribe + listOfNotNull(model.publish?.takeUnless { it.isCanceled }?.address) }
-        .distinct()
-    val groups = addresses.filter { it is GroupAddress || it is VirtualAddress }.mapNotNull { address ->
-        network.groups.firstOrNull { it.address == address }
-            ?: (address as? PrimaryGroupAddress)?.let {
-                Group(_name = it.toPresetAddress(), address = it).also { group ->
-                    runCatching { network.add(group = group) }
-                        .onSuccess { createdGroups += group }
-                        .onFailure {
-                            warnings += PresetWarning(
-                                PresetWarningSubject.Group,
-                                "Could not create group ${group.name}"
-                            )
-                        }
-                }
+    val placedGroups = buildList {
+        groups(network = network).groups.forEach { placed ->
+            val group = network.groups.firstOrNull { it.address == placed.address }
+                ?: Group(_name = placed.address.toPresetAddress(), address = placed.address)
+                    .also { createdGroups += it }
+            add(placed.address to group)
+        }
+        source.elements.flatMap { it.models }
+            .flatMap { model ->
+                model.subscribe + listOfNotNull(model.publish?.takeUnless { it.isCanceled }?.address)
+            }
+            .filterIsInstance<VirtualAddress>().distinct().forEach { address ->
+                network.groups.firstOrNull { it.address == address }?.let { add(address to it) }
             }
     }
-    fun groupOf(address: HasAddress): Group? = groups.firstOrNull { it.address == address }
+    fun groupOf(address: HasAddress): Group? = placedGroups.firstOrNull { it.first == address }?.second
 
     val tasks = mutableListOf<MeshTask>()
     // Subscriptions of the plan, so the models related to a model that is subscribed are not
@@ -152,7 +149,7 @@ fun NodePreset.plan(node: Node): NodePresetPlan {
         val target = node.elements.getOrNull(index)
         if (target == null) {
             if (element.models.any { it.bind.isNotEmpty() || it.subscribe.isNotEmpty() || it.publish != null }) {
-                warnings += PresetWarning(PresetWarningSubject.Element, "The node has no element $index")
+                warnings += PresetWarning(PresetWarningSubject.Element, "The node has no element ${index + 1}")
             }
             return@forEachIndexed
         }
@@ -214,11 +211,12 @@ private fun Model.tasks(
             )
             // Related models share their subscription list, so a model inherits the subscriptions
             // of the ones that are subscribed before it, or are about to be.
+            val effective = address as SubscriptionAddress
             val inheritedFrom = relatedModels.firstOrNull { related ->
-                related.isSubscribedTo(address as SubscriptionAddress) ||
-                        subscribed.any { it.first === related && it.second == address }
+                related.isSubscribedTo(effective) ||
+                        subscribed.any { it.first === related && it.second == effective }
             }
-            subscribed += this@tasks to address
+            subscribed += this@tasks to effective
             addAll(
                 if (inheritedFrom == null) tasks else tasks.map {
                     (it as ConfigTask).copy(
@@ -232,12 +230,13 @@ private fun Model.tasks(
         }
     }
     if (publish != null && publishKey != null) {
+        val destination = publish.address
         addAll(
             publishTasks(
                 node = node,
                 key = publishKey,
-                destination = publish.address,
-                destinationName = describe(publish.address, network),
+                destination = destination,
+                destinationName = describe(destination, network),
                 ttl = publish.ttl,
                 period = publish.period,
                 credentials = publish.credentials,
@@ -248,6 +247,18 @@ private fun Model.tasks(
         )
     }
 }
+
+/**
+ * Adds the groups of the plan to the [network], so they exist when the tasks are executed. Groups
+ * that can't be added are reported by the warnings that are returned. The network must be saved if
+ * a group is added.
+ */
+fun NodePresetPlan.createGroups(network: MeshNetwork): List<PresetWarning> =
+    createdGroups.mapNotNull { group ->
+        runCatching { network.add(group = group) }.exceptionOrNull()?.let {
+            PresetWarning(PresetWarningSubject.Group, "Could not create group ${group.name}")
+        }
+    }
 
 /** Hexadecimal address of a group, or the hexadecimal label of a virtual group. */
 private fun HasAddress.toPresetAddress(): String = when (this) {

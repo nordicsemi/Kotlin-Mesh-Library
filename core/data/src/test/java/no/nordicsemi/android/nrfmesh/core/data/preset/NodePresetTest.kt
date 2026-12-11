@@ -107,6 +107,9 @@ class NodePresetTest {
         val plan = preset(JsonObject(json + ("elements" to JsonArray(elements)))).plan(node)
         assertEquals(listOf(address), plan.createdGroups.map { it.name })
         assertTrue(plan.tasks.any { it is ConfigTask && it.message is ConfigModelSubscriptionAdd })
+        // Planning changes nothing, the group is added when the plan is applied.
+        assertTrue(network.groups.none { it.address.address == 0xC0DE.toUShort() })
+        assertTrue(plan.createGroups(network).isEmpty())
         assertTrue(network.groups.any { it.address.address == 0xC0DE.toUShort() })
     }
 
