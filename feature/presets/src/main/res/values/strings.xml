@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label_no_presets">No presets saved</string>
+    <string name="label_no_presets_rationale">Once a node is configured and saved as preset, they will appear here. Presets can then be applied to other nodes using Quick Configuration.</string>
+    <plurals name="label_presets_count_elements">
+        <item quantity="one">%d element</item>
+        <item quantity="other">%d elements</item>
+    </plurals>
+    <plurals name="label_presets_count_models">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="label_presets_summary">%1$s, %2$s</string>
+    <string name="label_preset_saved_at">Saved %1$s</string>
+    <string name="label_presets_default">Default</string>
+    <string name="label_presets_user">User presets</string>
+    <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
+    <string name="label_preset_deleted">%1$s deleted.</string>
+    <string name="action_preset_undo">Undo</string>
+</resources>

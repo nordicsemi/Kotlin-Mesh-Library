@@ -198,6 +198,11 @@ class Messenger(private val meshNetworkManager: MeshNetworkManager) {
                 task.keyAddFailure(failedNetKeys = failedNetKeys, failedAppKeys = failedAppKeys)
                 return@forEachIndexed
             }
+            if (task.alreadyApplied != null) {
+                tempTask = task.copy(status = TaskStatus.AlreadyApplied(task.alreadyApplied))
+                configTasksFlow.update { it.toMutableList().apply { this[index] = tempTask } }
+                return@forEachIndexed
+            }
             configTasksFlow.update {
                 tempTask = tempTask.copy(status = TaskStatus.InProgress)
                 it.toMutableList()
