@@ -32,7 +32,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -419,7 +419,7 @@ private fun SelectionActions(
                 )
                 SelectionAction(
                     modifier = Modifier.weight(1f),
-                    imageVector = Icons.Outlined.Tune,
+                    imageVector = Icons.Outlined.BookmarkBorder,
                     text = stringResource(R.string.label_save_preset),
                     onClick = onSavePreset
                 )
@@ -468,7 +468,7 @@ private fun SelectionAction(
 
 /** Asks for the name of the preset and confirms once it has been saved. */
 @Composable
-private fun SavePresetDialogs(
+fun SavePresetDialogs(
     nodeName: String?,
     count: Int,
     onDismiss: () -> Unit,
@@ -480,7 +480,7 @@ private fun SavePresetDialogs(
         // Several nodes: each is saved under its own name.
         MeshAlertDialog(
             onDismissRequest = onDismiss,
-            icon = Icons.Outlined.Tune,
+            icon = Icons.Outlined.BookmarkBorder,
             iconColor = AlertDialogDefaults.iconContentColor,
             title = stringResource(R.string.label_save_as_preset),
             text = stringResource(R.string.label_save_presets_summary, count),
@@ -491,7 +491,7 @@ private fun SavePresetDialogs(
     } else if (saved == null) {
         MeshAlertDialog(
             onDismissRequest = onDismiss,
-            icon = Icons.Outlined.Tune,
+            icon = Icons.Outlined.BookmarkBorder,
             iconColor = AlertDialogDefaults.iconContentColor,
             title = stringResource(R.string.label_save_as_preset),
             confirmButtonText = stringResource(R.string.label_save),
@@ -510,7 +510,7 @@ private fun SavePresetDialogs(
     } else {
         MeshAlertDialog(
             onDismissRequest = onDismiss,
-            icon = Icons.Outlined.Tune,
+            icon = Icons.Outlined.BookmarkBorder,
             iconColor = AlertDialogDefaults.iconContentColor,
             title = stringResource(R.string.label_save_as_preset),
             text = saved?.singleOrNull()?.let { stringResource(R.string.label_preset_saved, it) }
