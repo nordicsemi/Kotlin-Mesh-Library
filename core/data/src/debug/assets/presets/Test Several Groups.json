@@ -1,0 +1,104 @@
+{
+  "UUID": "6F1F0C6A-5A3B-4E0B-9C57-1E0A5D3B7A11",
+  "name": "Test Several Groups",
+  "unicastAddress": "0001",
+  "security": "secure",
+  "cid": "0059",
+  "pid": "0000",
+  "vid": "0000",
+  "crpl": "0020",
+  "features": {
+    "relay": 2,
+    "proxy": 2,
+    "friend": 2,
+    "lowPower": 2
+  },
+  "configComplete": true,
+  "netKeys": [
+    {
+      "index": 0,
+      "updated": false
+    }
+  ],
+  "appKeys": [
+    {
+      "index": 1,
+      "updated": false
+    }
+  ],
+  "elements": [
+    {
+      "index": 0,
+      "location": "0000",
+      "models": [
+        {
+          "modelId": "0000",
+          "bind": [],
+          "subscribe": []
+        },
+        {
+          "modelId": "0002",
+          "bind": [],
+          "subscribe": []
+        },
+        {
+          "modelId": "1000",
+          "bind": [
+            1
+          ],
+          "subscribe": [
+            "C000",
+            "C001"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "location": "0000",
+      "models": [
+        {
+          "modelId": "1000",
+          "bind": [
+            1
+          ],
+          "subscribe": [
+            "C001"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "location": "0000",
+      "models": [
+        {
+          "modelId": "1000",
+          "bind": [
+            1
+          ],
+          "subscribe": [
+            "C000",
+            "C002"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "location": "0000",
+      "models": [
+        {
+          "modelId": "1000",
+          "bind": [
+            1
+          ],
+          "subscribe": [
+            "C002"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": false
+}
