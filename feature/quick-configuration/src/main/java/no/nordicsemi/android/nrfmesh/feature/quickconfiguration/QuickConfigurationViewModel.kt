@@ -28,6 +28,7 @@ import no.nordicsemi.android.nrfmesh.core.data.configurator.compositionDataTask
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetGroups
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarning
+import no.nordicsemi.android.nrfmesh.core.data.preset.createApplicationKeys
 import no.nordicsemi.android.nrfmesh.core.data.preset.createGroups
 import no.nordicsemi.android.nrfmesh.core.data.preset.groups
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
@@ -42,6 +43,7 @@ import no.nordicsemi.kotlin.mesh.core.model.Retransmit
 import no.nordicsemi.kotlin.mesh.core.model.Group
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Model
+import no.nordicsemi.kotlin.mesh.core.model.SubscriptionAddress
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.uuid.Uuid
 
@@ -117,6 +119,30 @@ internal data class QuickConfigurationUiState(
             }
         }
 
+    /** Whether the [model] already has everything that is selected for the current [mode]. */
+    fun isConfigured(model: Model): Boolean = when (mode) {
+        QuickConfigurationMode.Bind ->
+            selectedKeys.isNotEmpty() && selectedKeys.all { it.isBoundTo(model) }
+        QuickConfigurationMode.Subscribe ->
+            (selectedGroups.isNotEmpty() || selectedFixedGroups.isNotEmpty()) &&
+                    selectedGroups.all { model.isSubscribedTo(it) } &&
+                    selectedFixedGroups.all { model.isSubscribedTo(it as SubscriptionAddress) }
+        else -> false
+    }
+
+    /** Models that can still be selected, as they are not configured yet. */
+    val selectableModels: List<Model> get() = models.filterNot { isConfigured(it) }
+
+    /** Whether all the models of the node are already bound to the [key]. */
+    fun isConfigured(key: ApplicationKey) = models.isNotEmpty() && models.all { key.isBoundTo(it) }
+
+    /** Whether all the models of the node are already subscribed to the [group]. */
+    fun isConfigured(group: Group) = models.isNotEmpty() && models.all { it.isSubscribedTo(group) }
+
+    /** Whether all the models of the node are already subscribed to the fixed [group]. */
+    fun isConfigured(group: FixedGroupAddress) =
+        models.isNotEmpty() && models.all { it.isSubscribedTo(group as SubscriptionAddress) }
+
     /** Whether the keys or groups required by the current [mode] have been selected. */
     val hasSelection: Boolean
         get() = when (mode) {
@@ -152,7 +178,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
             it.copy(
                 node = network?.node(uuid = Uuid.parse(uuidString = uuid)),
                 applicationKeys = network?.applicationKeys.orEmpty(),
-                publishKey = network?.applicationKeys?.firstOrNull(),
+                publishKey = null,
                 groups = network?.groups.orEmpty(),
                 presets = presetStore.presets(),
                 defaultPresets = presetStore.defaultPresets(network = network),
@@ -204,51 +230,46 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     fun onSourceNodeSelected(node: Node) = selectPreset(presetStore.presetOf(node))
 
     fun onKeyToggled(key: ApplicationKey) = uiState.update {
+        if (it.isConfigured(key)) return@update it
         it.copy(selectedKeys = it.selectedKeys.toggle(key))
     }
 
     fun onGroupToggled(group: Group) = uiState.update {
+        if (it.isConfigured(group)) return@update it
         it.copy(selectedGroups = it.selectedGroups.toggle(group))
     }
 
     fun onFixedGroupToggled(address: FixedGroupAddress) = uiState.update {
+        if (it.isConfigured(address)) return@update it
         it.copy(selectedFixedGroups = it.selectedFixedGroups.toggle(address))
     }
 
     fun onAllFixedGroupsToggled() = uiState.update {
-        it.copy(
-            selectedFixedGroups = if (it.selectedFixedGroups.size == it.fixedGroups.size) emptySet()
-            else it.fixedGroups.toSet()
-        )
+        val all = it.fixedGroups.filterNot { group -> it.isConfigured(group) }.toSet()
+        it.copy(selectedFixedGroups = if (it.selectedFixedGroups == all) emptySet() else all)
     }
 
     fun onAllKeysToggled() = uiState.update {
-        it.copy(selectedKeys = if (it.selectedKeys.size == it.applicationKeys.size) emptySet() else it.applicationKeys.toSet())
+        val all = it.applicationKeys.filterNot { key -> it.isConfigured(key) }.toSet()
+        it.copy(selectedKeys = if (it.selectedKeys == all) emptySet() else all)
     }
 
     fun onAllGroupsToggled() = uiState.update {
-        it.copy(selectedGroups = if (it.selectedGroups.size == it.groups.size) emptySet() else it.groups.toSet())
+        val all = it.groups.filterNot { group -> it.isConfigured(group) }.toSet()
+        it.copy(selectedGroups = if (it.selectedGroups == all) emptySet() else all)
     }
 
-    /** Creates a new Application Key bound to the first Network Key, and selects it. */
+    /** Creates a new Application Key bound to the first Network Key. */
     fun onAddKeyClicked() {
         val network = repository.meshNetwork ?: return
         val netKey = network.networkKeys.firstOrNull() ?: return
         runCatching { repository.addApplicationKey(boundNetworkKey = netKey) }
-            .onSuccess { key ->
-                uiState.update {
-                    it.copy(
-                        applicationKeys = network.applicationKeys,
-                        selectedKeys = it.selectedKeys + key,
-                        // The publication uses a single key, so the new key is selected for it.
-                        publishKey = if (it.mode == QuickConfigurationMode.Publish) key
-                        else it.publishKey
-                    )
-                }
+            .onSuccess {
+                uiState.update { it.copy(applicationKeys = network.applicationKeys) }
             }
     }
 
-    /** Creates a new Group with the next available address, and selects it. */
+    /** Creates a new Group with the next available address. */
     fun onAddGroupClicked() {
         val network = repository.meshNetwork ?: return
         runCatching {
@@ -257,10 +278,10 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 ?: error("No available group address")
             Group(_name = "Group ${network.groups.size + 1}", address = address)
                 .also { network.add(group = it) }
-        }.onSuccess { group ->
+        }.onSuccess {
             repository.save()
             uiState.update {
-                it.copy(groups = network.groups, selectedGroups = it.selectedGroups + group)
+                it.copy(groups = network.groups)
             }
         }
     }
@@ -281,11 +302,12 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
         uiState.update { it.copy(retransmit = retransmit) }
 
     fun onModelToggled(model: Model) = uiState.update {
+        if (it.isConfigured(model)) return@update it
         it.copy(selectedModels = it.selectedModels.toggle(model))
     }
 
     fun onAllModelsToggled() = uiState.update {
-        val all = it.models.toSet()
+        val all = it.selectableModels.toSet()
         it.copy(selectedModels = if (it.selectedModels == all) emptySet() else all)
     }
 
@@ -377,6 +399,12 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                 if (!node.isCompositionDataReceived) return@launch
                 messenger.clear()
             }
+            // The keys of the preset that the network does not have are created, like the groups.
+            val createdKeys = node.network?.let { preset.createApplicationKeys(network = it) }.orEmpty()
+            if (createdKeys.isNotEmpty()) {
+                uiState.update { it.copy(applicationKeys = node.network?.applicationKeys.orEmpty()) }
+                repository.save()
+            }
             val plan = preset.plan(node = node)
             // The groups that the preset needs are created in the network before the tasks run.
             val failures = node.network?.let { plan.createGroups(network = it) }.orEmpty()
@@ -388,7 +416,8 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
             uiState.update {
                 it.copy(
                     nothingToConfigure = plan.tasks.isEmpty(),
-                    presetWarnings = plan.warnings + failures
+                    // What is skipped is shown by the review, so only the failures are left.
+                    presetWarnings = failures
                 )
             }
             messenger.execute()

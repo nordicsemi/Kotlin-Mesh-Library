@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -41,13 +38,12 @@ import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -108,10 +104,13 @@ import no.nordicsemi.android.nrfmesh.feature.model.common.FriendshipCredential
 import no.nordicsemi.android.nrfmesh.feature.model.common.PeriodicPublishingInterval
 import no.nordicsemi.android.nrfmesh.feature.model.common.RetransmissionCountAndInterval
 import no.nordicsemi.android.nrfmesh.feature.model.common.Ttl
+import no.nordicsemi.kotlin.mesh.core.model.AllNodes
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.Credentials
 import no.nordicsemi.kotlin.mesh.core.model.FixedGroupAddress
 import no.nordicsemi.kotlin.mesh.core.model.Group
+import no.nordicsemi.kotlin.mesh.core.model.VirtualAddress
+import no.nordicsemi.kotlin.mesh.core.model.HasAddress
 import no.nordicsemi.kotlin.mesh.core.model.GroupRange
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.Node
@@ -160,7 +159,7 @@ internal fun QuickConfigurationScreen(
     val canProceed = when (currentStep) {
         QuickConfigurationStep.Type -> false
         QuickConfigurationStep.Selection -> uiState.hasSelection
-        QuickConfigurationStep.Models -> uiState.selectedModels.isNotEmpty()
+        QuickConfigurationStep.Models -> uiState.selectedModels.any { !uiState.isConfigured(it) }
         QuickConfigurationStep.Review -> true
         QuickConfigurationStep.Configuration -> false
     }
@@ -198,10 +197,15 @@ internal fun QuickConfigurationScreen(
                 title = {
                     Text(
                         // Once the type is chosen, the title tells which one is being configured.
-                        text = stringResource(
-                            if (currentStep == QuickConfigurationStep.Type ||
-                                currentStep == QuickConfigurationStep.Configuration
-                            ) R.string.label_quick_configuration else uiState.mode.label()
+                        text = uiState.selectedPreset?.name
+                            ?.takeIf {
+                                uiState.mode == QuickConfigurationMode.Preset &&
+                                        (currentStep == QuickConfigurationStep.Review ||
+                                                currentStep == QuickConfigurationStep.Configuration)
+                            } ?: stringResource(
+                            if (currentStep == QuickConfigurationStep.Type) {
+                                R.string.label_quick_configuration
+                            } else uiState.mode.label()
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -252,9 +256,20 @@ internal fun QuickConfigurationScreen(
 
                             QuickConfigurationStep.Selection -> SelectionPage(
                                 uiState = uiState,
-                                onPresetSelected = onPresetSelected,
+                                // A preset is reviewed right after it is selected, skipping the models.
+                                onPresetSelected = {
+                                    onPresetSelected(it)
+                                    scope.launch {
+                                        pagerState.requestScrollToPage(page = pagerState.currentPage + 2)
+                                    }
+                                },
                                 onPresetSourceChanged = onPresetSourceChanged,
-                                onSourceNodeSelected = onSourceNodeSelected,
+                                onSourceNodeSelected = {
+                                    onSourceNodeSelected(it)
+                                    scope.launch {
+                                        pagerState.requestScrollToPage(page = pagerState.currentPage + 2)
+                                    }
+                                },
                                 onKeyToggled = onKeyToggled,
                                 onGroupToggled = onGroupToggled,
                                 onFixedGroupToggled = onFixedGroupToggled,
@@ -289,8 +304,12 @@ internal fun QuickConfigurationScreen(
                             )
                         }
                     }
-                    // Choosing the type goes to the next step, so there is nothing to press.
-                    if (step != QuickConfigurationStep.Type) Row(
+                    // Choosing the type, a preset or a node goes to the next step, so there is nothing
+                    // to press.
+                    val choosesDirectly = step == QuickConfigurationStep.Type ||
+                            (step == QuickConfigurationStep.Selection &&
+                                    uiState.mode == QuickConfigurationMode.Preset)
+                    if (!choosesDirectly) Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 16.dp),
@@ -326,9 +345,9 @@ internal fun QuickConfigurationScreen(
                                 )
                             )
                         } else {
-                            ButtonRow(
+                            MeshOutlinedButton(
                                 text = stringResource(R.string.label_back),
-                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                buttonIcon = Icons.AutoMirrored.Outlined.ArrowBack,
                                 onClick = dropUnlessResumed {
                                     scope.launch {
                                         // A preset skips the models, so it is reviewed right after it
@@ -341,11 +360,15 @@ internal fun QuickConfigurationScreen(
                                 }
                             )
                             val isReview = currentStep == QuickConfigurationStep.Review
-                            ButtonRow(
+                            MeshOutlinedButton(
                                 text = stringResource(if (isReview) R.string.action_apply else R.string.label_next),
-                                icon = if (isReview) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.ArrowForward,
+                                buttonIcon = if (isReview) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.ArrowForward,
                                 iconAtEnd = !isReview,
-                                color = successColor.takeIf { isReview },
+                                buttonIconTint = successColor.takeIf { isReview && canProceed },
+                                textColor = if (isReview && canProceed) successColor else Color.Unspecified,
+                                border = BorderStroke(width = 1.dp, color = successColor)
+                                    .takeIf { isReview && canProceed }
+                                    ?: ButtonDefaults.outlinedButtonBorder(enabled = canProceed),
                                 enabled = canProceed,
                                 onClick = dropUnlessResumed {
                                     // The tasks are created and executed when the last page is shown.
@@ -368,38 +391,6 @@ internal fun QuickConfigurationScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.ButtonRow(
-    text: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    iconAtEnd: Boolean = false,
-    color: Color? = null,
-) {
-    OutlinedButton(
-        modifier = Modifier
-            .widthIn(min = 80.dp)
-            .weight(weight = 1f),
-        enabled = enabled,
-        onClick = onClick,
-        colors = if (color != null) ButtonDefaults.outlinedButtonColors(contentColor = color)
-        else ButtonDefaults.outlinedButtonColors(),
-        border = if (color != null && enabled) BorderStroke(width = 1.dp, color = color)
-        else ButtonDefaults.outlinedButtonBorder(enabled = enabled)
-    ) {
-        if (!iconAtEnd) {
-            Icon(imageVector = icon, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(text = text)
-        if (iconAtEnd) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(imageVector = icon, contentDescription = null)
         }
     }
 }
@@ -446,7 +437,6 @@ private fun SelectionPage(
                                 subtitle = null,
                                 elements = preset.elementCount,
                                 models = preset.modelCount,
-                                selected = preset.id == uiState.selectedPreset?.id,
                                 onClick = { onPresetSelected(preset) }
                             )
                         }
@@ -477,7 +467,6 @@ private fun SelectionPage(
                             subtitle = null,
                             elements = preset.elementCount,
                             models = preset.modelCount,
-                            selected = preset.id == uiState.selectedPreset?.id,
                             onClick = { onPresetSelected(preset) }
                         )
                     }
@@ -492,12 +481,10 @@ private fun SelectionPage(
                         )
                     }
                     uiState.sourceNodes.forEach { node ->
-                        val selected = node.uuid.toString() == uiState.selectedPreset?.id
                         MeshItem(
                             modifier = Modifier.fillMaxWidth(),
                             icon = {
-                                if (selected) CircularIcon(imageVector = Icons.Outlined.Check)
-                                else if (node.isLocalProvisioner) CircularIcon(imageVector = Icons.Outlined.PhoneAndroid)
+                                if (node.isLocalProvisioner) CircularIcon(imageVector = Icons.Outlined.PhoneAndroid)
                                 else CircularIcon(painter = painterResource(R.drawable.ic_mesh))
                             },
                             title = node.name,
@@ -515,8 +502,7 @@ private fun SelectionPage(
                                     upperCase = true
                                 }
                             ),
-                            onClick = { onSourceNodeSelected(node) },
-                            isSelected = selected
+                            onClick = { onSourceNodeSelected(node) }
                         )
                     }
                 }
@@ -526,21 +512,28 @@ private fun SelectionPage(
         QuickConfigurationMode.Bind -> {
             SelectableHeader(
                 title = stringResource(R.string.label_application_keys),
-                allSelected = uiState.applicationKeys.isNotEmpty() &&
-                        uiState.selectedKeys.size == uiState.applicationKeys.size,
-                enabled = uiState.applicationKeys.isNotEmpty(),
+                allSelected = uiState.applicationKeys.any { !uiState.isConfigured(it) } &&
+                        uiState.applicationKeys.filterNot { uiState.isConfigured(it) }
+                            .all { it in uiState.selectedKeys },
+                enabled = uiState.applicationKeys.any { !uiState.isConfigured(it) },
                 onSelectAllClicked = onAllKeysToggled,
                 onAddClicked = onAddKeyClicked
             )
             if (uiState.applicationKeys.isEmpty()) NoKeys()
             uiState.applicationKeys.forEach { key ->
-                key.Row(
+                if (uiState.isConfigured(key)) ElevatedCardItem(
+                    enabled = false,
+                    imageVector = Icons.Outlined.VpnKey,
+                    title = key.name,
+                    subtitle = stringResource(R.string.label_key_bound_to_all),
+                    subtitleTextColor = successColor,
+                    titleAction = { SelectionMark(selected = false, configured = true) }
+                ) else key.Row(
                     onClick = { onKeyToggled(key) },
                     titleAction = {
-                        Checkbox(
-                            modifier = Modifier.padding(end = 16.dp),
-                            checked = key in uiState.selectedKeys,
-                            onCheckedChange = null
+                        SelectionMark(
+                            selected = key in uiState.selectedKeys,
+                            configured = uiState.isConfigured(key)
                         )
                     }
                 )
@@ -549,27 +542,11 @@ private fun SelectionPage(
 
         QuickConfigurationMode.Subscribe -> {
             SelectableHeader(
-                title = stringResource(R.string.label_groups),
-                allSelected = uiState.groups.isNotEmpty() &&
-                        uiState.selectedGroups.size == uiState.groups.size,
-                enabled = uiState.groups.isNotEmpty(),
-                onSelectAllClicked = onAllGroupsToggled,
-                onAddClicked = onAddGroupClicked
-            )
-            if (uiState.groups.isEmpty()) NoGroups()
-            uiState.groups.forEach { group ->
-                GroupRow(group = group, onClick = { onGroupToggled(group) }) {
-                    Checkbox(
-                        modifier = Modifier.padding(end = 16.dp),
-                        checked = group in uiState.selectedGroups,
-                        onCheckedChange = null
-                    )
-                }
-            }
-            SelectableHeader(
                 title = stringResource(R.string.label_fixed_groups),
-                allSelected = uiState.selectedFixedGroups.size == uiState.fixedGroups.size,
-                enabled = uiState.fixedGroups.isNotEmpty(),
+                allSelected = uiState.fixedGroups.any { !uiState.isConfigured(it) } &&
+                        uiState.fixedGroups.filterNot { uiState.isConfigured(it) }
+                            .all { it in uiState.selectedFixedGroups },
+                enabled = uiState.fixedGroups.any { !uiState.isConfigured(it) },
                 onSelectAllClicked = onAllFixedGroupsToggled,
                 showAdd = false
             )
@@ -577,16 +554,42 @@ private fun SelectionPage(
                 ElevatedCardItem(
                     imageVector = Icons.Outlined.GroupWork,
                     title = address.name(),
-                    subtitle = "0x${address.address.toHexString(HexFormat.UpperCase)}",
+                    subtitle = if (uiState.isConfigured(address)) {
+                        stringResource(R.string.label_group_subscribed_by_all)
+                    } else "0x${address.address.toHexString(HexFormat.UpperCase)}",
+                    subtitleTextColor = if (uiState.isConfigured(address)) successColor
+                    else LocalTextStyle.current.color,
+                    enabled = !uiState.isConfigured(address),
                     onClick = { onFixedGroupToggled(address) },
                     titleAction = {
-                        Checkbox(
-                            modifier = Modifier.padding(end = 16.dp),
-                            checked = address in uiState.selectedFixedGroups,
-                            onCheckedChange = null
+                        SelectionMark(
+                            selected = address in uiState.selectedFixedGroups,
+                            configured = uiState.isConfigured(address)
                         )
                     }
                 )
+            }
+            SelectableHeader(
+                title = stringResource(R.string.label_groups),
+                allSelected = uiState.groups.any { !uiState.isConfigured(it) } &&
+                        uiState.groups.filterNot { uiState.isConfigured(it) }
+                            .all { it in uiState.selectedGroups },
+                enabled = uiState.groups.any { !uiState.isConfigured(it) },
+                onSelectAllClicked = onAllGroupsToggled,
+                onAddClicked = onAddGroupClicked
+            )
+            if (uiState.groups.isEmpty()) NoGroups()
+            uiState.groups.forEach { group ->
+                GroupRow(
+                group = group,
+                configured = uiState.isConfigured(group),
+                onClick = { onGroupToggled(group) }
+            ) {
+                    SelectionMark(
+                        selected = group in uiState.selectedGroups,
+                        configured = uiState.isConfigured(group)
+                    )
+                }
             }
         }
 
@@ -640,6 +643,21 @@ private fun SelectionPage(
     }
 }
 
+/** A checkbox, or a green check that cannot be changed when what it stands for is already configured. */
+@Composable
+private fun SelectionMark(selected: Boolean, configured: Boolean) {
+    if (configured) Icon(
+        modifier = Modifier.padding(end = 16.dp),
+        imageVector = Icons.Outlined.CheckCircle,
+        contentDescription = null,
+        tint = successColor
+    ) else Checkbox(
+        modifier = Modifier.padding(end = 16.dp),
+        checked = selected,
+        onCheckedChange = null
+    )
+}
+
 @Composable
 private fun ModelsPage(
     uiState: QuickConfigurationUiState,
@@ -649,8 +667,9 @@ private fun ModelsPage(
     val models = uiState.models
     SelectableHeader(
         title = stringResource(R.string.label_models),
-        allSelected = models.isNotEmpty() && uiState.selectedModels.size == models.size,
-        enabled = models.isNotEmpty(),
+        allSelected = uiState.selectableModels.isNotEmpty() &&
+                uiState.selectedModels.containsAll(uiState.selectableModels),
+        enabled = uiState.selectableModels.isNotEmpty(),
         onSelectAllClicked = onAllModelsToggled
     )
     if (models.isEmpty()) {
@@ -665,20 +684,29 @@ private fun ModelsPage(
         ElevatedCardItem(
             imageVector = Icons.Outlined.Widgets,
             title = model.name(),
-            subtitle = model.parentElement?.let {
-                val name = it.name ?: stringResource(R.string.label_element, it.index + 1)
-                stringResource(
-                    R.string.label_element_with_address,
-                    name,
-                    "0x${it.unicastAddress.address.toHexString(HexFormat.UpperCase)}"
+            subtitle = listOfNotNull(
+                model.parentElement?.let {
+                    val name = it.name ?: stringResource(R.string.label_element_n, it.index + 1)
+                    stringResource(
+                        R.string.label_element_with_address,
+                        name,
+                        "0x${it.unicastAddress.address.toHexString(HexFormat.UpperCase)}"
+                    )
+                },
+                if (!uiState.isConfigured(model)) null else stringResource(
+                    if (uiState.mode == QuickConfigurationMode.Bind) R.string.label_model_bound_to_selected
+                    else R.string.label_model_subscribed_to_selected
                 )
-            },
+            ).joinToString("\n"),
+            subtitlesMaxLines = 2,
+            subtitleTextColor = if (uiState.isConfigured(model)) successColor
+            else LocalTextStyle.current.color,
+            enabled = !uiState.isConfigured(model),
             onClick = { onModelToggled(model) },
             titleAction = {
-                Checkbox(
-                    modifier = Modifier.padding(end = 16.dp),
-                    checked = model in uiState.selectedModels,
-                    onCheckedChange = null
+                SelectionMark(
+                    selected = model in uiState.selectedModels,
+                    configured = uiState.isConfigured(model)
                 )
             }
         )
@@ -723,7 +751,6 @@ private fun ConfigurationPage(
     uiState.presetWarnings.forEach {
         ElevatedCardItem(
             imageVector = it.subject.icon(),
-            imageTint = warningColor,
             title = it.message
         )
     }
@@ -793,7 +820,7 @@ private fun PresetSourceSelector(
                     Text(
                         text = stringResource(
                             when (entry) {
-                                PresetSource.Saved -> R.string.label_presets
+                                PresetSource.Saved -> R.string.label_storage
                                 PresetSource.Nodes -> R.string.label_apply_from_nodes
                             }
                         ),
@@ -814,7 +841,6 @@ private fun PresetRow(
     subtitle: String?,
     elements: Int,
     models: Int,
-    selected: Boolean,
     onClick: () -> Unit,
 ) {
     val summary = presetSummary(elements = elements, models = models)
@@ -822,14 +848,7 @@ private fun PresetRow(
         imageVector = icon,
         title = title,
         subtitle = if (subtitle == null) summary else "$subtitle\n$summary",
-        onClick = onClick,
-        titleAction = {
-            RadioButton(
-                modifier = Modifier.padding(end = 16.dp),
-                selected = selected,
-                onClick = null
-            )
-        }
+        onClick = onClick
     )
 }
 
@@ -853,62 +872,88 @@ private fun ReviewPage(
     val preset = uiState.selectedPreset ?: return
     val node = uiState.node
     val placement = uiState.presetGroups
-    SectionTitle(title = stringResource(R.string.label_preset))
-    ElevatedCardItem(
-        imageVector = QuickConfigurationMode.Preset.icon(),
-        title = preset.name,
-        subtitle = presetSummary(elements = preset.elementCount, models = preset.modelCount)
-    )
     if (preset.node.appKeys.isNotEmpty()) {
         SectionTitle(title = stringResource(R.string.label_application_keys))
         preset.node.appKeys.forEach { nodeKey ->
             val key = uiState.applicationKeys.firstOrNull { it.index == nodeKey.index }
             ElevatedCardItem(
-                colors = if (key == null) CardDefaults.outlinedCardColors(
-                    containerColor = warningColor.copy(alpha = 0.12f)
-                ) else CardDefaults.outlinedCardColors(),
                 imageVector = Icons.Outlined.AddLink,
-                imageTint = if (key == null) warningColor else MaterialTheme.colorScheme.primary,
                 title = key?.name ?: stringResource(
-                    R.string.label_key_missing,
-                    nodeKey.index.toInt()
+                    R.string.label_application_key_n,
+                    nodeKey.index.toInt() + 1
                 ),
-                subtitle = key?.let {
-                    stringResource(
-                        if (node?.knows(it) == true) R.string.label_key_on_node
-                        else R.string.label_key_sent_to_node
+                subtitle = stringResource(
+                    when {
+                        key == null -> R.string.label_key_not_available
+                        node?.knows(key) == true -> R.string.label_key_on_node
+                        else -> R.string.label_key_sent_to_node
+                    }
+                ),
+                subtitleTextColor = if (key == null) warningColor else LocalTextStyle.current.color
+            )
+        }
+    }
+    val provisioner = placement?.provisioner?.name.orEmpty()
+    val network = node?.network
+    val nodeElements = node?.elements.orEmpty()
+    // The models of the preset that the node has.
+    val present = mutableListOf<Pair<Int, Model>>()
+    preset.node.elements.forEachIndexed { index, element ->
+        val target = nodeElements.getOrNull(index) ?: return@forEachIndexed
+        element.models.forEach { model ->
+            if (target.model(modelId = model.modelId) != null) present += index to model
+        }
+    }
+
+    /** The name and the address of a group of the preset, or the address of anything else. */
+    fun addressText(address: HasAddress): String {
+        val hex = address.toReviewHex()
+        val group = network?.groups?.firstOrNull { it.address == address }
+        return if (group != null) "${group.name} (0x$hex)" else "0x$hex"
+    }
+
+    /** Tells if the group exists in the network or is going to be created. */
+    @Composable
+    fun groupStatus(address: HasAddress): String? {
+        val placed = placement?.groups?.firstOrNull { it.address == address } ?: return null
+        val hex = address.toReviewHex()
+        return when {
+            placed.action == PresetGroupAction.Existing ->
+                stringResource(R.string.label_group_exists, hex)
+
+            placement?.hasRange == false ->
+                stringResource(R.string.label_group_created_no_range, hex, provisioner)
+
+            else -> stringResource(R.string.label_group_created, hex)
+        }
+    }
+
+    val subscriptions = present.flatMap { (index, model) ->
+        // All nodes is subscribed to by the models of the primary element, so it is not applied.
+        model.subscribe.filterNot { it is AllNodes }.map { Triple(index, model, it) }
+    }
+    if (subscriptions.isNotEmpty()) {
+        SectionTitle(title = stringResource(R.string.label_subscriptions))
+        subscriptions.forEach { (index, model, address) ->
+            val status = groupStatus(address)
+            ElevatedCardItem(
+                imageVector = Icons.Outlined.Widgets,
+                title = model.name(),
+                subtitle = buildString {
+                    append(
+                        stringResource(
+                            R.string.label_element_with_address_text,
+                            index + 1,
+                            addressText(address)
+                        )
                     )
-                }
-            )
-        }
-    }
-    if (placement == null || placement.groups.isEmpty()) return
-    val provisioner = placement.provisioner?.name.orEmpty()
-    SectionTitle(title = stringResource(R.string.label_groups))
-    placement.groups.forEach { placed ->
-        val network = node?.network
-        val address = placed.address.address.toHexString(HexFormat.UpperCase)
-        when (placed.action) {
-            PresetGroupAction.Existing -> ElevatedCardItem(
-                imageVector = Icons.Outlined.GroupWork,
-                title = network?.groups?.firstOrNull { it.address == placed.address }?.name ?: address,
-                subtitle = stringResource(R.string.label_group_exists, address)
-            )
-
-            PresetGroupAction.Create -> ElevatedCardItem(
-                imageVector = Icons.Outlined.GroupWork,
-                title = address,
-                subtitle = when {
-                    !placement.hasRange ->
-                        stringResource(R.string.label_group_created_no_range, address, provisioner)
-
-                    else -> stringResource(R.string.label_group_created, address)
+                    status?.let { append("\n").append(it) }
                 },
-                subtitlesMaxLines = 3
+                subtitlesMaxLines = 4
             )
         }
     }
-    placement.suggestedRange?.let { range ->
+    placement?.suggestedRange?.let { range ->
         ElevatedCardItem(
             imageVector = Icons.Outlined.GroupWork,
             title = stringResource(R.string.label_suggested_range, range.format()),
@@ -931,6 +976,51 @@ private fun ReviewPage(
             }
         )
     }
+    val publications = present.mapNotNull { (index, model) ->
+        model.publish?.takeUnless { it.isCanceled }?.let { Triple(index, model, it) }
+    }
+    if (publications.isNotEmpty()) {
+        SectionTitle(title = stringResource(R.string.label_publications))
+        publications.forEach { (index, model, publish) ->
+            val status = groupStatus(publish.address)
+            val keyName = uiState.applicationKeys.firstOrNull { it.index == publish.index }?.name
+                ?: stringResource(R.string.label_application_key_n, publish.index.toInt() + 1)
+            ElevatedCardItem(
+                imageVector = Icons.Outlined.Widgets,
+                title = model.name(),
+                subtitle = buildString {
+                    append(
+                        stringResource(
+                            R.string.label_element_publishes_to,
+                            index + 1,
+                            addressText(publish.address)
+                        )
+                    )
+                    append("\n")
+                    append(
+                        if (publish.period.interval.inWholeMilliseconds > 0) stringResource(
+                            R.string.label_publication_details_period,
+                            keyName,
+                            publish.ttl.toInt(),
+                            publish.period.interval.inWholeMilliseconds.toInt()
+                        ) else stringResource(
+                            R.string.label_publication_details,
+                            keyName,
+                            publish.ttl.toInt()
+                        )
+                    )
+                    status?.let { append("\n").append(it) }
+                },
+                subtitlesMaxLines = 5
+            )
+        }
+    }
+}
+
+/** Hexadecimal address of a group, or the label of a virtual group. */
+private fun HasAddress.toReviewHex(): String = when (this) {
+    is VirtualAddress -> uuid.toHexString().uppercase()
+    else -> address.toHexString(HexFormat.UpperCase)
 }
 
 /** A group range as it is shown to the user, for example 0xC000 to 0xC0FF. */
@@ -1044,13 +1134,18 @@ private fun SelectableHeader(
 @Composable
 private fun GroupRow(
     group: Group,
+    configured: Boolean = false,
     onClick: () -> Unit,
     titleAction: @Composable () -> Unit,
 ) {
     ElevatedCardItem(
+        enabled = !configured,
         imageVector = Icons.Outlined.GroupWork,
         title = group.name,
-        subtitle = "0x${group.address.address.toHexString(HexFormat.UpperCase)}",
+        subtitle = if (configured) {
+            stringResource(R.string.label_group_subscribed_by_all)
+        } else "0x${group.address.address.toHexString(HexFormat.UpperCase)}",
+        subtitleTextColor = if (configured) successColor else LocalTextStyle.current.color,
         onClick = onClick,
         titleAction = titleAction
     )
