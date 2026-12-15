@@ -16,9 +16,6 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeviceHub
 import androidx.compose.material.icons.outlined.Download
@@ -256,7 +253,7 @@ internal fun NodeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = stringResource(id = R.string.label_node_deletion)
             )
-            ResetRow(messageState = messageState, navigateBack = navigateBack, send = send)
+            ResetRow(messageState = messageState, send = send)
             RemoveNode(
                 navigateBack = navigateBack,
                 removeNode = removeNode
@@ -645,7 +642,6 @@ private fun ExclusionRow(isExcluded: Boolean, onExcluded: (Boolean) -> Unit) {
 private fun ResetRow(
     messageState: MessageState,
     send: (AcknowledgedConfigMessage) -> Unit,
-    navigateBack: () -> Unit,
 ) {
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     ElevatedCardItem(
