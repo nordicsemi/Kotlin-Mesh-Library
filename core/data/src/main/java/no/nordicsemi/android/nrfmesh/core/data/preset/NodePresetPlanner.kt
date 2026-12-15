@@ -78,7 +78,9 @@ data class NodePresetPlan(
  * in the group range of the provisioner. Publications are applied as they are, including the ones to
  * a unicast address.
  *
- * Planning changes nothing, the groups are added to the network by [createGroups].
+ * Planning changes nothing, the groups are added to the network by [createGroups]. The Application
+ * Keys that don't exist in the network are not planned for, so [createApplicationKeys] is to be
+ * called first.
  */
 fun NodePreset.plan(node: Node): NodePresetPlan {
     val network = requireNotNull(node.network) { "The node does not belong to a network" }
@@ -218,13 +220,15 @@ private fun Model.tasks(
             }
             subscribed += this@tasks to effective
             addAll(
-                if (inheritedFrom == null) tasks else tasks.map {
-                    (it as ConfigTask).copy(
-                        status = TaskStatus.AlreadyApplied(
-                            "Already subscribed through ${inheritedFrom.name()}"
-                        ),
-                        alreadyApplied = "Already subscribed through ${inheritedFrom.name()}"
-                    )
+                if (inheritedFrom == null) tasks else {
+                    val via = inheritedFrom.name() + (inheritedFrom.parentElement
+                        ?.let { " on Element ${it.index + 1}" } ?: "")
+                    tasks.map {
+                        (it as ConfigTask).copy(
+                            status = TaskStatus.AlreadyApplied("Already subscribed via $via"),
+                            alreadyApplied = "Already subscribed via $via"
+                        )
+                    }
                 }
             )
         }
@@ -259,6 +263,32 @@ fun NodePresetPlan.createGroups(network: MeshNetwork): List<PresetWarning> =
             PresetWarning(PresetWarningSubject.Group, "Could not create group ${group.name}")
         }
     }
+
+/**
+ * Creates the Application Keys of this preset that don't exist in the [network], with the same key
+ * indexes and new random keys, each bound to the first Network Key of the preset that exists in the
+ * network, or else to the first one of the network. Call it before [plan], which then finds the
+ * keys. The network must be saved if any key is created.
+ *
+ * @return the keys that were created.
+ */
+fun NodePreset.createApplicationKeys(network: MeshNetwork): List<ApplicationKey> {
+    val boundKey = node.netKeys
+        .firstNotNullOfOrNull { nodeKey -> network.networkKeys.firstOrNull { it.index == nodeKey.index } }
+        ?: network.networkKeys.firstOrNull()
+        ?: return emptyList()
+    return node.appKeys
+        .filter { nodeKey -> network.applicationKeys.none { it.index == nodeKey.index } }
+        .mapNotNull { nodeKey ->
+            runCatching {
+                network.add(
+                    name = "Application Key ${nodeKey.index.toInt() + 1}",
+                    index = nodeKey.index,
+                    boundNetworkKey = boundKey
+                )
+            }.getOrNull()
+        }
+}
 
 /** Hexadecimal address of a group, or the hexadecimal label of a virtual group. */
 private fun HasAddress.toPresetAddress(): String = when (this) {

@@ -33,13 +33,14 @@
     <string name="label_no_configuration_required">Already Configured</string>
     <string name="label_key_already_bound">%1$s is already bound to %2$s.</string>
     <string name="label_model_already_subscribed">%1$s is already subscribed to %2$s.</string>
-    <string name="label_element">Element %1$d</string>
+    <string name="label_element_n">Element %1$d</string>
     <string name="label_element_with_address">%1$s (%2$s)</string>
     <string name="label_presets">Presets</string>
-    <string name="label_preset_rationale">Apply a saved preset to the node. Its bindings, subscriptions, publications and settings are configured on the node.</string>
+    <string name="label_preset_rationale">Apply a saved preset to the node. Bindings, publications and subscriptions from the selected preset will be applied on the node.</string>
+    <string name="label_storage">Storage</string>
     <string name="label_apply_from_nodes">Apply from Nodes</string>
     <string name="label_no_nodes">No other nodes with a known configuration.</string>
-    <string name="label_default_presets">Default</string>
+    <string name="label_default_presets">In-App</string>
     <string name="label_user_presets">User presets</string>
     <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
     <string name="label_no_presets">No presets saved.</string>
@@ -55,7 +56,14 @@
     <string name="label_preset_no_configuration_required">The node is already configured as in the preset.</string>
     <string name="action_apply">Apply</string>
     <string name="label_preset">Preset</string>
-    <string name="label_key_missing">Application Key %1$d is not in the network.</string>
+    <string name="label_subscriptions">Subscriptions</string>
+    <string name="label_publications">Publications</string>
+    <string name="label_element_with_address_text">Element %1$d · %2$s</string>
+    <string name="label_element_publishes_to">Element %1$d · to %2$s</string>
+    <string name="label_publication_details">%1$s, TTL %2$d</string>
+    <string name="label_publication_details_period">%1$s, TTL %2$d, every %3$d ms</string>
+    <string name="label_application_key_n">Application Key %1$d</string>
+    <string name="label_key_not_available">The key is not available and will be created when applied.</string>
     <string name="label_key_on_node">Already on the node.</string>
     <string name="label_key_sent_to_node">Sent to the node when it is needed.</string>
     <string name="label_group_exists">0x%1$s is already in the network.</string>
@@ -64,4 +72,8 @@
     <string name="label_suggested_range">Suggested range %1$s</string>
     <string name="label_suggested_range_rationale">%1$d addresses that no other provisioner uses. Allocate it to %2$s to use a group range.</string>
     <string name="action_allocate_range">Allocate range</string>
+    <string name="label_key_bound_to_all">Already bound to all the models.</string>
+    <string name="label_group_subscribed_by_all">Already subscribed by all the models.</string>
+    <string name="label_model_bound_to_selected">Already bound to the selected keys.</string>
+    <string name="label_model_subscribed_to_selected">Already subscribed to the selected groups.</string>
 </resources>

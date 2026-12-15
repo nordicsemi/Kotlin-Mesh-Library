@@ -1,6 +1,7 @@
 package no.nordicsemi.android.nrfmesh.core.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
  * @param text                      Text to be shown on the button.
  * @param onClick                   Action to be performed on button click.
  * @param enabled                   Flag to enable or disable the button.
+ * @param iconAtEnd                 Places the icon after the text instead of before it.
  * @param minWidth                  Minimum width of the button, so that different buttons can be
  *                                  given the same width.
  *
@@ -44,27 +46,37 @@ fun MeshOutlinedButton(
     enabled: Boolean = true,
     border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled = enabled),
     minWidth: Dp = 120.dp,
+    iconAtEnd: Boolean = false,
 ) {
     OutlinedButton(
         modifier = modifier.widthIn(min = minWidth),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        contentPadding = if (iconAtEnd) PaddingValues(start = 24.dp, end = 16.dp)
+        else ButtonDefaults.ButtonWithIconContentPadding,
         border = border,
         enabled = enabled,
         onClick = onClick,
         content = {
-            if (isOnClickActionInProgress) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(size = 24.dp),
-                    color = buttonIconTint ?: ProgressIndicatorDefaults.circularColor
-                )
-            } else {
-                Icon(
-                    imageVector = buttonIcon,
-                    contentDescription = null,
-                    tint = buttonIconTint ?: LocalContentColor.current,
-                )
+            val icon: @Composable () -> Unit = {
+                if (isOnClickActionInProgress) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(size = 24.dp),
+                        color = buttonIconTint ?: ProgressIndicatorDefaults.circularColor
+                    )
+                } else {
+                    Icon(
+                        imageVector = buttonIcon,
+                        contentDescription = null,
+                        tint = buttonIconTint ?: LocalContentColor.current,
+                    )
+                }
             }
-            Text(modifier = modifier.padding(start = 8.dp), text = text, color = textColor)
+            if (!iconAtEnd) icon()
+            Text(
+                modifier = modifier.padding(start = if (iconAtEnd) 0.dp else 8.dp, end = if (iconAtEnd) 8.dp else 0.dp),
+                text = text,
+                color = textColor
+            )
+            if (iconAtEnd) icon()
         }
     )
 }
