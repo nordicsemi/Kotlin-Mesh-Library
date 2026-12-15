@@ -2,12 +2,10 @@
 
 package no.nordicsemi.android.nrfmesh.core.data.storage
 
-import android.content.Context
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import androidx.datastore.preferences.protobuf.InvalidProtocolBufferException
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +27,6 @@ import javax.inject.Inject
 import kotlin.time.Instant
 
 class MeshSecurePropertiesStorage @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val securePropertiesStore: DataStore<ProtoSecurePropertiesMap>,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SecurePropertiesStorage {
@@ -57,9 +54,7 @@ class MeshSecurePropertiesStorage @Inject constructor(
                 seqAuths = seqAuths
             )
         )
-    ).also {
-        storeSecurePropertiesMap(it)
-    }
+    )
 
     /**
      * Returns the [ProtoSecurePropertiesMap] for the given [uuid] or creates a new one for a given
@@ -74,20 +69,6 @@ class MeshSecurePropertiesStorage @Inject constructor(
             ?.properties
             ?.get(key = uuid.toString())
             ?: createProtoSecurePropertiesMap(uuid = uuid).properties[uuid.toString()]
-    }
-
-    /**
-     * Stores the given secure properties for a given network.
-     *
-     * @param securePropertiesMap Map of secure properties.
-     */
-    private fun storeSecurePropertiesMap(securePropertiesMap: ProtoSecurePropertiesMap) {
-        scope.launch {
-            securePropertiesStore.updateData {
-                it.copy(properties = securePropertiesMap.properties)
-                it
-            }
-        }
     }
 
     override suspend fun localProvisioner(uuid: Uuid): String? {
@@ -131,17 +112,21 @@ class MeshSecurePropertiesStorage @Inject constructor(
 
     override suspend fun nextSequenceNumber(uuid: Uuid, address: UnicastAddress): UInt =
         withContext(context = ioDispatcher) {
-            // Lets get the sequence number from the data store for a given address or 0 if it doesn't
-            // exist
-            val sequenceNumber = secureProperties(uuid = uuid)
-                ?.sequenceNumbers
-                ?.get(key = address.address.toInt())?.toUInt() ?: 0u
-            // Increment the sequence number and store it back to the data store
-            storeNextSequenceNumber(
-                uuid = uuid,
-                address = address,
-                sequenceNumber = (sequenceNumber + 1u)
-            )
+            // Make sure the network has an entry before updating it.
+            val _ = secureProperties(uuid = uuid)
+            // Reading and incrementing must happen in one atomic update, otherwise concurrent
+            // callers (e.g. a segment acknowledgment and the next message) get the same number.
+            var sequenceNumber = 0u
+            securePropertiesStore.updateData { securePropertiesMap ->
+                val propertiesMap = securePropertiesMap.properties.toMutableMap()
+                val properties = propertiesMap[uuid.toString()] ?: ProtoSecureProperties()
+                val sequenceNumbers = properties.sequenceNumbers.toMutableMap()
+                val key = address.address.toInt()
+                sequenceNumber = sequenceNumbers[key]?.toUInt() ?: 0u
+                sequenceNumbers[key] = (sequenceNumber + 1u).toInt()
+                propertiesMap[uuid.toString()] = properties.copy(sequenceNumbers = sequenceNumbers)
+                securePropertiesMap.copy(properties = propertiesMap.toMap())
+            }
             sequenceNumber
         }
 
