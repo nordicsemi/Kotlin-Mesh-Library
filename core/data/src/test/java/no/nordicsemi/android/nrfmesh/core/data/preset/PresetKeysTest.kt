@@ -9,7 +9,10 @@ import kotlin.test.assertTrue
 /** The Application Keys of a preset that the network does not have are created when it is applied. */
 class PresetKeysTest {
 
-    private val network: MeshNetwork = testNetwork()
+    // The fixture has a key with the index of the preset, which is removed to leave it missing.
+    private val network: MeshNetwork = testNetwork().also {
+        it.removeApplicationKeyWithIndex(index = 0u, force = true)
+    }
     private val preset = NodePreset(
         id = "Mesh Light",
         node = NodeConfiguration.decode(
@@ -19,11 +22,11 @@ class PresetKeysTest {
 
     @Test
     fun missingKeyIsCreatedWithTheIndexOfThePresetAndBoundToANetworkKey() {
-        assertTrue(network.applicationKeys.none { it.index == 1.toUShort() })
+        assertTrue(network.applicationKeys.none { it.index == 0.toUShort() })
         val created = preset.createApplicationKeys(network)
         val key = created.single()
-        assertEquals(1.toUShort(), key.index)
-        assertEquals("Application Key 2", key.name)
+        assertEquals(0.toUShort(), key.index)
+        assertEquals("Application Key 1", key.name)
         assertEquals(network.networkKeys.first().index, key.boundNetworkKey?.index)
         assertTrue(network.applicationKeys.any { it.index == key.index })
     }

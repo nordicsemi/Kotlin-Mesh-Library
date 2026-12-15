@@ -25,9 +25,8 @@ import kotlin.test.assertTrue
  */
 class DefaultPresetsPlanTest {
 
-    private val network: MeshNetwork = testNetwork().also {
-        it.add(name = "Application Key 1", index = 1u, boundNetworkKey = it.networkKeys.first())
-    }
+    // The fixture has the key of the presets, which has the index 0.
+    private val network: MeshNetwork = testNetwork()
     private val group = 0xC000.toUShort()
 
     private fun source(name: String) = DefaultPresets.json(name = name, group = GroupAddress(group.toInt()))
@@ -67,17 +66,17 @@ class DefaultPresetsPlanTest {
     }
 
     @Test
-    fun lightControlPublishesEachClientToTheGroupWithKeyOne() {
+    fun lightControlPublishesEachClientToTheGroupWithKeyZero() {
         val (plan, tasks) = tasks("Mesh Control")
         assertTrue(plan.warnings.isEmpty(), plan.warnings.toString())
         // The node does not know the key, so it is sent once before it is bound.
         assertEquals(1, tasks.count { it.message is ConfigAppKeyAdd })
         assertEquals(4, tasks.count { it.message is ConfigModelAppBind })
         assertTrue(tasks.map { it.message }.filterIsInstance<ConfigModelAppBind>()
-            .all { it.applicationKeyIndex.toInt() == 1 })
+            .all { it.applicationKeyIndex.toInt() == 0 })
         val publications = tasks.map { it.message }.filterIsInstance<ConfigModelPublicationSet>()
         assertEquals(4, publications.size)
-        assertTrue(publications.all { it.publish.address.address == group && it.publish.index.toInt() == 1 })
+        assertTrue(publications.all { it.publish.address.address == group && it.publish.index.toInt() == 0 })
         // The group did not exist in the network, so it was created.
         assertEquals(listOf("C000"), plan.createdGroups.map { it.name })
     }

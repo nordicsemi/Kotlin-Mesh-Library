@@ -113,9 +113,9 @@ class NodePresetStoreTest {
         val defaults = store.defaultPresets().associateBy { it.name }
         assertEquals(setOf("Mesh Light", "Mesh Control"), defaults.keys)
         val models = defaults.values.flatMap { preset -> preset.node.elements.flatMap { it.models } }
-        // Only Application Key 1 is used.
-        assertTrue(models.flatMap { it.bind }.all { it.toInt() == 1 })
-        assertTrue(models.mapNotNull { it.publish }.all { it.index.toInt() == 1 })
+        // Only Application Key 0 is used.
+        assertTrue(models.flatMap { it.bind }.all { it.toInt() == 0 })
+        assertTrue(models.mapNotNull { it.publish }.all { it.index.toInt() == 0 })
         // The fixture subscribes to the group the control publishes to.
         val subscribed = defaults.getValue("Mesh Light").node.elements.flatMap { it.models }
             .flatMap { it.subscribe }.map { it.address }.toSet()

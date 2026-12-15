@@ -26,7 +26,7 @@ internal object DefaultPresets {
     /** Group used when the provisioner has no group range, which is the first address of the groups. */
     const val FALLBACK_GROUP = 0xC000
 
-    private const val APPLICATION_KEY_INDEX = 1
+    private const val APPLICATION_KEY_INDEX = 0
     private const val GENERIC_ON_OFF_SERVER = "1000"
     private const val GENERIC_ON_OFF_CLIENT = "1001"
     private const val ELEMENTS = 4
