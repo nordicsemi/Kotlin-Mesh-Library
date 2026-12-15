@@ -65,7 +65,7 @@ class NodePresetStoreTest {
 
     @Test
     fun damagedFileIsIgnored() {
-        store.save(node = node, name = "Light")
+        val _ = store.save(node = node, name = "Light")
         File(directory, "presets/Broken.json").writeText("{ not json")
         assertEquals(listOf("Light"), store.presets().map { it.name })
     }
@@ -73,7 +73,7 @@ class NodePresetStoreTest {
     @Test
     fun presetsAreListedNewestFirst() {
         listOf("Old", "Middle", "New").forEachIndexed { i, name ->
-            store.save(node = node, name = name)
+            val _ = store.save(node = node, name = name)
             File(directory, "presets/$name.json").setLastModified(1_000_000L + i * 60_000L)
         }
         assertEquals(listOf("New", "Middle", "Old"), store.presets().map { it.name })
@@ -81,8 +81,8 @@ class NodePresetStoreTest {
 
     @Test
     fun clearDeletesAllThePresets() {
-        store.save(node = node, name = "One")
-        store.save(node = node, name = "Two")
+        val _ = store.save(node = node, name = "One")
+        val _ = store.save(node = node, name = "Two")
         File(directory, "presets/Broken.json").writeText("{ not json")
         assertEquals(3, store.clear())
         assertTrue(store.presets().isEmpty())
@@ -93,17 +93,17 @@ class NodePresetStoreTest {
     fun presetsOfTheAppAreSeparateAndReadOnly() {
         val defaults = File(directory, "defaults")
         val source = NodePresetStore(directory = defaults)
-        source.save(node = node, name = "Beta")
-        source.save(node = node, name = "Alpha")
+        val _ = source.save(node = node, name = "Beta")
+        val _ = source.save(node = node, name = "Alpha")
         val withDefaults = NodePresetStore(DirectoryPresetStorage(File(directory, "presets")), DirectoryPresetStorage(defaults))
-        withDefaults.save(node = node, name = "Alpha")
+        val _ = withDefaults.save(node = node, name = "Alpha")
         // Mesh Light and Mesh Control are made by the app, so they come with the ones in the files.
         assertEquals(listOf("Alpha", "Beta", "Mesh Control", "Mesh Light"), withDefaults.defaultPresets().map { it.name })
         assertTrue(withDefaults.defaultPresets().all { it.isDefault && it.id.startsWith("default:") })
         // Saved presets are not mixed with them, and clearing does not touch them.
         assertEquals(listOf("Alpha"), withDefaults.presets().map { it.name })
         assertTrue(withDefaults.presets().none { it.isDefault })
-        withDefaults.clear()
+        val _ = withDefaults.clear()
         assertEquals(4, withDefaults.defaultPresets().size)
     }
 

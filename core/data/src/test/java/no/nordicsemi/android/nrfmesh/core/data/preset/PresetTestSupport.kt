@@ -17,7 +17,7 @@ internal fun testManager(): MeshNetworkManager = runBlocking {
         secureProperties = NoSecureProperties,
         ioDispatcher = Dispatchers.Unconfined
     ).also {
-        it.import(
+        val _ = it.import(
             checkNotNull(NoStorage.javaClass.classLoader?.getResourceAsStream("cdb_json.json")).readBytes()
         )
     }
