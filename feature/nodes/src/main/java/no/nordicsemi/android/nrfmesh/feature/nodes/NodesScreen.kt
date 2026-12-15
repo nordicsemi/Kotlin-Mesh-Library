@@ -34,8 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import no.nordicsemi.android.nrfmesh.core.ui.MeshAlertDialog
 import androidx.compose.ui.platform.LocalDensity
@@ -54,42 +52,23 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import no.nordicsemi.android.common.ui.view.CircularIcon
+import no.nordicsemi.android.nrfmesh.core.navigation.NodeSelectionAction
 import no.nordicsemi.android.nrfmesh.core.ui.MeshItem
 import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
 import no.nordicsemi.android.nrfmesh.core.ui.isCompactWidth
@@ -103,6 +82,8 @@ internal fun NodesScreen(
     identify: (Node) -> Unit,
     selectedIds: List<String>,
     onSelectedIdsChange: (List<String>) -> Unit,
+    selectionAction: NodeSelectionAction?,
+    onSelectionActionHandled: () -> Unit,
     onSavePresets: (List<Node>, String) -> List<String>,
     onShare: (List<Node>) -> List<File>,
     onRemove: (List<Node>) -> Unit,
@@ -116,6 +97,17 @@ internal fun NodesScreen(
     }
     var showPresetDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
+    // The actions are in the app bar, which asks for them to be carried out on the selection.
+    val context = LocalContext.current
+    LaunchedEffect(selectionAction) {
+        when (selectionAction) {
+            NodeSelectionAction.Share -> if (selected.isNotEmpty()) share(context, onShare(selected))
+            NodeSelectionAction.SavePreset -> if (selected.isNotEmpty()) showPresetDialog = true
+            NodeSelectionAction.Remove -> if (selected.isNotEmpty()) showRemoveDialog = true
+            null -> return@LaunchedEffect
+        }
+        onSelectionActionHandled()
+    }
     BackHandler(enabled = selectedIds.isNotEmpty()) { onSelectedIdsChange(emptyList()) }
     Box(modifier = Modifier.fillMaxSize()) {
         when (uiState.nodes.isEmpty()) {
@@ -133,32 +125,7 @@ internal fun NodesScreen(
                 onToggle = onToggle
             )
         }
-        if (selected.isNotEmpty()) {
-            val context = LocalContext.current
-            // A popup is a window of its own, which lets the sheet cover the navigation bar while
-            // the list below it can still be touched.
-            Popup(
-                popupPositionProvider = remember {
-                    object : PopupPositionProvider {
-                        override fun calculatePosition(
-                            anchorBounds: IntRect,
-                            windowSize: IntSize,
-                            layoutDirection: LayoutDirection,
-                            popupContentSize: IntSize,
-                        ) = IntOffset(0, windowSize.height - popupContentSize.height)
-                    }
-                },
-                properties = PopupProperties(focusable = false, clippingEnabled = false)
-            ) {
-                SelectionActions(
-                    modifier = Modifier.fillMaxWidth(),
-                    canRemove = selected.none { it.isLocalProvisioner },
-                    onShare = { share(context, onShare(selected)) },
-                    onSavePreset = { showPresetDialog = true },
-                    onRemove = { showRemoveDialog = true }
-                )
-            }
-        } else ExtendedFloatingActionButton(
+        if (selected.isEmpty()) ExtendedFloatingActionButton(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -378,92 +345,6 @@ private fun share(context: Context, files: List<File>) {
     if (uris.size == 1) intent.putExtra(Intent.EXTRA_STREAM, uris.first())
     else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
     context.startActivity(Intent.createChooser(intent, null))
-}
-
-/**
- * The actions for the selected nodes, shown in a sheet at the bottom of the screen while nodes are
- * selected. The list stays usable, so more nodes can be selected.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SelectionActions(
-    modifier: Modifier = Modifier,
-    canRemove: Boolean,
-    onShare: () -> Unit,
-    onSavePreset: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 0.dp,
-        shadowElevation = 8.dp
-    ) {
-        Column(
-            modifier = Modifier.navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            BottomSheetDefaults.DragHandle()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SelectionAction(
-                    modifier = Modifier.weight(1f),
-                    imageVector = Icons.Outlined.Share,
-                    text = stringResource(R.string.label_share),
-                    onClick = onShare
-                )
-                SelectionAction(
-                    modifier = Modifier.weight(1f),
-                    imageVector = Icons.Outlined.BookmarkBorder,
-                    text = stringResource(R.string.label_save_preset),
-                    onClick = onSavePreset
-                )
-                SelectionAction(
-                    modifier = Modifier.weight(1f),
-                    imageVector = Icons.Outlined.DeleteForever,
-                    text = stringResource(R.string.label_remove),
-                    enabled = canRemove,
-                    onClick = onRemove
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectionAction(
-    modifier: Modifier = Modifier,
-    imageVector: ImageVector,
-    text: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.38f)
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(
-            modifier = Modifier.size(24.dp),
-            imageVector = imageVector,
-            contentDescription = null
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 1
-        )
-    }
 }
 
 /** Asks for the name of the preset and confirms once it has been saved. */

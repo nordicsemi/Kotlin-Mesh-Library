@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import no.nordicsemi.android.nrfmesh.core.navigation.NodeSelectionAction
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -305,6 +307,34 @@ private fun NetworkContent(
                         repeat(entries.size - scene.previousEntries.size) { navigator.goBack() }
                     },
                     actions = {
+                        if (selecting) {
+                            IconButton(onClick = { appState.selectionAction = NodeSelectionAction.Share }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = stringResource(NodesR.string.label_share)
+                                )
+                            }
+                            IconButton(onClick = { appState.selectionAction = NodeSelectionAction.SavePreset }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkAdd,
+                                    contentDescription = stringResource(NodesR.string.label_save_preset)
+                                )
+                            }
+                            // The local provisioner node cannot be removed.
+                            IconButton(
+                                enabled = remember(networkVersion, selectedCount) {
+                                    network.nodes.none {
+                                        it.isLocalProvisioner && it.uuid.toString() in appState.selectedNodeIds
+                                    }
+                                },
+                                onClick = { appState.selectionAction = NodeSelectionAction.Remove }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteForever,
+                                    contentDescription = stringResource(NodesR.string.label_remove)
+                                )
+                            }
+                        }
                         if (appState.navigationState.currentKey is NodesKey && !selecting) {
                             TextButton(
                                 onClick = dropUnlessResumed {
