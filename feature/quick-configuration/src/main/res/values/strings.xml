@@ -65,10 +65,10 @@
     <string name="label_application_key_n">Application Key %1$d</string>
     <string name="label_key_not_available">The key is not available and will be created when applied.</string>
     <string name="label_key_on_node">Already on the node.</string>
-    <string name="label_key_sent_to_node">Sent to the node when it is needed.</string>
-    <string name="label_group_exists">0x%1$s is already in the network.</string>
-    <string name="label_group_created">Will be created with the address 0x%1$s.</string>
-    <string name="label_group_created_no_range">Will be created with the address 0x%1$s. %2$s has no group range.</string>
+    <string name="label_key_sent_to_node">Will be added to the node and bound automatically.</string>
+    <string name="label_group_exists">%1$s is already in the network.</string>
+    <string name="label_group_created">Group will be automatically created.</string>
+    <string name="label_group_created_no_range">Group will be automatically created. %1$s has no group range.</string>
     <string name="label_suggested_range">Suggested range %1$s</string>
     <string name="label_suggested_range_rationale">%1$d addresses that no other provisioner uses. Allocate it to %2$s to use a group range.</string>
     <string name="action_allocate_range">Allocate range</string>

@@ -919,12 +919,15 @@ private fun ReviewPage(
         val hex = address.toReviewHex()
         return when {
             placed.action == PresetGroupAction.Existing ->
-                stringResource(R.string.label_group_exists, hex)
+                stringResource(
+                    R.string.label_group_exists,
+                    network?.groups?.firstOrNull { it.address == address }?.name ?: "0x$hex"
+                )
 
             placement?.hasRange == false ->
-                stringResource(R.string.label_group_created_no_range, hex, provisioner)
+                stringResource(R.string.label_group_created_no_range, provisioner)
 
-            else -> stringResource(R.string.label_group_created, hex)
+            else -> stringResource(R.string.label_group_created)
         }
     }
 

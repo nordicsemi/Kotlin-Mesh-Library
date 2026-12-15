@@ -225,8 +225,8 @@ private fun Model.tasks(
                         ?.let { " on Element ${it.index + 1}" } ?: "")
                     tasks.map {
                         (it as ConfigTask).copy(
-                            status = TaskStatus.AlreadyApplied("Already subscribed via $via"),
-                            alreadyApplied = "Already subscribed via $via"
+                            status = TaskStatus.AlreadyApplied("Subscribed via $via"),
+                            alreadyApplied = "Subscribed via $via"
                         )
                     }
                 }
