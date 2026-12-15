@@ -162,7 +162,7 @@ internal data class QuickConfigurationUiState(
 internal class QuickConfigurationViewModel @AssistedInject constructor(
     private val repository: CoreDataRepository,
     private val presetStore: NodePresetStore,
-    @param:IoDispatcher ioDispatcher: CoroutineDispatcher,
+    @IoDispatcher ioDispatcher: CoroutineDispatcher,
     @Assisted uuid: String,
 ) : ViewModel() {
     private val scope = CoroutineScope(context = SupervisorJob() + ioDispatcher)

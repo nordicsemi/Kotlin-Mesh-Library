@@ -1,19 +1,12 @@
 package no.nordicsemi.android.nrfmesh.core.data.preset
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import no.nordicsemi.android.nrfmesh.core.data.configurator.ConfigTask
-import no.nordicsemi.kotlin.mesh.core.MeshNetworkManager
-import no.nordicsemi.kotlin.mesh.core.SecurePropertiesStorage
-import no.nordicsemi.kotlin.mesh.core.Storage
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigHeartbeatPublicationSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigHeartbeatSubscriptionSet
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigModelAppBind
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigModelSubscriptionAdd
-import no.nordicsemi.kotlin.mesh.core.model.IvIndex
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Node
-import no.nordicsemi.kotlin.mesh.core.model.UnicastAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +18,6 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.uuid.Uuid
 
 class NodePresetTest {
 
@@ -322,7 +314,7 @@ class NodePresetTest {
                 put("features", JsonArray(emptyList()))
             }
         )
-        assertTrue(target.settingTasks(edited).none { it is ConfigTask && it.message is ConfigHeartbeatPublicationSet })
+        assertTrue(target.settingTasks(edited).none { it.message is ConfigHeartbeatPublicationSet })
     }
 
     @Test

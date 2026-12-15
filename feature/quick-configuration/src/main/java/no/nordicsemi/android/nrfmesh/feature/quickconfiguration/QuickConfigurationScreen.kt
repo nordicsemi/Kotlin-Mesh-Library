@@ -924,7 +924,7 @@ private fun ReviewPage(
                     network?.groups?.firstOrNull { it.address == address }?.name ?: "0x$hex"
                 )
 
-            placement?.hasRange == false ->
+            !placement.hasRange ->
                 stringResource(R.string.label_group_created_no_range, provisioner)
 
             else -> stringResource(R.string.label_group_created)

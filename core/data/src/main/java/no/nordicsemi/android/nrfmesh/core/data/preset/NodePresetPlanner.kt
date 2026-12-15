@@ -30,16 +30,11 @@ import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.ModelId
 import no.nordicsemi.kotlin.mesh.core.model.SigModelId
 import no.nordicsemi.kotlin.mesh.core.model.UnassignedAddress
-import no.nordicsemi.kotlin.mesh.core.model.NodeKey
 import no.nordicsemi.kotlin.mesh.core.model.Publish
 import no.nordicsemi.kotlin.mesh.core.model.Group
-import no.nordicsemi.kotlin.mesh.core.model.GroupAddress
 import no.nordicsemi.kotlin.mesh.core.model.HasAddress
-import no.nordicsemi.kotlin.mesh.core.model.HeartbeatPublication
-import no.nordicsemi.kotlin.mesh.core.model.MeshAddress
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.Node
-import no.nordicsemi.kotlin.mesh.core.model.PublicationAddress
 import no.nordicsemi.kotlin.mesh.core.model.SubscriptionAddress
 import no.nordicsemi.kotlin.mesh.core.model.VirtualAddress
 
@@ -213,7 +208,7 @@ private fun Model.tasks(
             )
             // Related models share their subscription list, so a model inherits the subscriptions
             // of the ones that are subscribed before it, or are about to be.
-            val effective = address as SubscriptionAddress
+            val effective = address
             val inheritedFrom = relatedModels.firstOrNull { related ->
                 related.isSubscribedTo(effective) ||
                         subscribed.any { it.first === related && it.second == effective }

@@ -27,13 +27,13 @@ class PresetKeysTest {
         val key = created.single()
         assertEquals(0.toUShort(), key.index)
         assertEquals("Application Key 1", key.name)
-        assertEquals(network.networkKeys.first().index, key.boundNetworkKey?.index)
+        assertEquals(network.networkKeys.first().index, key.boundNetworkKey.index)
         assertTrue(network.applicationKeys.any { it.index == key.index })
     }
 
     @Test
     fun existingKeyIsNotCreatedAgain() {
-        preset.createApplicationKeys(network)
+        val _ = preset.createApplicationKeys(network)
         assertTrue(preset.createApplicationKeys(network).isEmpty())
     }
 }
