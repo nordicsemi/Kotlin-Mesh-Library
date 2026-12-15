@@ -103,7 +103,10 @@ internal class GroupViewModel @AssistedInject internal constructor(
         }
     }
 
-    fun deleteGroup(group: Group): Boolean = network.remove(group = group)
+    /** Deletes the [group] and saves the network, as the deletion is lost otherwise. */
+    fun deleteGroup(group: Group): Boolean = network.remove(group = group).also { removed ->
+        if (removed) save()
+    }
 
     fun send(message: UnacknowledgedMeshMessage, key: ApplicationKey) {
         viewModelScope.launch {
