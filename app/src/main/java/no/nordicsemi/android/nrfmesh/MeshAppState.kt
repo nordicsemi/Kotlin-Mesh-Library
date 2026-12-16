@@ -9,6 +9,7 @@ import no.nordicsemi.android.feature.config.networkkeys.navigation.ConfigNetKeys
 import no.nordicsemi.android.nrfmesh.core.navigation.AppState
 import no.nordicsemi.android.nrfmesh.core.navigation.NavigationState
 import no.nordicsemi.android.nrfmesh.core.navigation.NodeKey
+import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.QuickConfigurationKey
 import no.nordicsemi.android.nrfmesh.core.ui.isCompactWidth
 import no.nordicsemi.android.nrfmesh.feature.application.keys.key.navigation.ApplicationKeyContentKey
 import no.nordicsemi.android.nrfmesh.feature.application.keys.navigation.ApplicationKeysContentKey
@@ -87,6 +88,7 @@ class MeshAppState(
             is RelatedModelsKey,
             is FirmwareInformationKey,
             is ProvisioningKey,
+            is QuickConfigurationKey,
                 -> true
 
             else -> false

@@ -32,6 +32,7 @@ import no.nordicsemi.android.nrfmesh.feature.network.keys.key.navigation.Network
 import no.nordicsemi.android.nrfmesh.feature.network.keys.navigation.NetworkKeysContentKey
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.element.navigation.ElementKey
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.scenes.navigation.NodeScenesKey
+import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.QuickConfigurationKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.navigation.ProvisionersContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.provisioner.navigation.ProvisionerContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.provisioner.ranges.navigation.GroupRangesContentKey
@@ -74,6 +75,10 @@ internal fun title(
     is LocalNodeKey -> resources.getString(R.string.label_local_node)
     is NodesKey -> resources.getString(R.string.label_nodes)
     is NodeKey -> network.node(uuid = Uuid.parse(uuidString = key.nodeUuid))?.name
+        ?: resources.getString(R.string.label_unknown)
+
+    // Quick Configuration is shown on top of the node, so the app bar keeps showing the node.
+    is QuickConfigurationKey -> network.node(uuid = Uuid.parse(uuidString = key.nodeUuid))?.name
         ?: resources.getString(R.string.label_unknown)
 
     is ConfigNetKeysKey -> if (isCompactWidth) resources.getString(R.string.label_network_keys)
