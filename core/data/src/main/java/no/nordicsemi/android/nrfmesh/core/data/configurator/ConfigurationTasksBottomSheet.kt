@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,11 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no.nordicsemi.android.nrfmesh.core.common.KeyIdGenerator
-import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
-import no.nordicsemi.android.nrfmesh.core.data.configurator.TaskStatus
+import no.nordicsemi.android.nrfmesh.core.data.R
 import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
 import no.nordicsemi.android.nrfmesh.core.ui.MeshOutlinedButton
-import no.nordicsemi.android.nrfmesh.core.data.R
 import no.nordicsemi.android.nrfmesh.core.ui.SectionTitle
 import no.nordicsemi.android.nrfmesh.core.ui.errorColor
 import no.nordicsemi.android.nrfmesh.core.ui.successColor
@@ -45,6 +46,8 @@ import no.nordicsemi.android.nrfmesh.core.ui.warningColor
  * @param onRetryPressed      Invoked when the user wants to retry the tasks.
  * @param onCompletePressed   Invoked when the sheet is closed after all the tasks have completed.
  * @param onCancelPressed     Invoked when the sheet is closed before all the tasks have completed.
+ * @param onQuickConfigurationPressed Invoked when the user opens Quick Configuration once all the
+ *                            tasks have completed. The button is hidden if this is `null`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +56,7 @@ fun ConfigurationTasksBottomSheet(
     onRetryPressed: () -> Unit,
     onCompletePressed: () -> Unit,
     onCancelPressed: () -> Unit,
+    onQuickConfigurationPressed: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -80,6 +84,14 @@ fun ConfigurationTasksBottomSheet(
                     .padding(horizontal = 16.dp),
                 title = stringResource(id = R.string.label_configuration)
             )
+            onQuickConfigurationPressed?.let { onPressed ->
+                IconButton(enabled = isCompleted, onClick = onPressed) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoFixHigh,
+                        contentDescription = stringResource(R.string.label_quick_configuration)
+                    )
+                }
+            }
             // The retry button is orange when there are failed tasks, like the warnings on the DFU screens.
             val canRetry = tasks.any { it.status is TaskStatus.Error }
             MeshOutlinedButton(

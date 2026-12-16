@@ -107,6 +107,7 @@ internal fun NodeScreen(
     onReconfigCompletePressed: () -> Unit,
     onCancelPressed: () -> Unit,
     onRetryPressed: () -> Unit,
+    onQuickConfigurationClicked: () -> Unit,
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
     // The state is reset when tasks are enqueued, so that the sheet is shown even if the screen was
@@ -271,6 +272,11 @@ internal fun NodeScreen(
                 onCancelPressed = {
                     showConfigurationTasks = false
                     onCancelPressed()
+                },
+                onQuickConfigurationPressed = {
+                    showConfigurationTasks = false
+                    onReconfigCompletePressed()
+                    onQuickConfigurationClicked()
                 }
             )
         }
