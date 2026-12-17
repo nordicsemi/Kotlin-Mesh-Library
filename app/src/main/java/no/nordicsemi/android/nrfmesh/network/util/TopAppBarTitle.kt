@@ -77,9 +77,10 @@ internal fun title(
     is NodeKey -> network.node(uuid = Uuid.parse(uuidString = key.nodeUuid))?.name
         ?: resources.getString(R.string.label_unknown)
 
-    // Quick Configuration is shown on top of the node, so the app bar keeps showing the node.
-    is QuickConfigurationKey -> network.node(uuid = Uuid.parse(uuidString = key.nodeUuid))?.name
-        ?: resources.getString(R.string.label_unknown)
+    // Quick Configuration is shown on top of the node or the nodes, so the app bar keeps showing them.
+    is QuickConfigurationKey -> key.nodeUuids.singleOrNull()
+        ?.let { network.node(uuid = Uuid.parse(uuidString = it))?.name }
+        ?: resources.getString(R.string.label_nodes)
 
     is ConfigNetKeysKey -> if (isCompactWidth) resources.getString(R.string.label_network_keys)
     else network.node(uuid = Uuid.parse(uuidString = key.uuid))?.name

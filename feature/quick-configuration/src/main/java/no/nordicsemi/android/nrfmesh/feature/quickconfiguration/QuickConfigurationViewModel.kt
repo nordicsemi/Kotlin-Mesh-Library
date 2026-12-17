@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -24,15 +25,13 @@ import no.nordicsemi.android.nrfmesh.core.common.di.IoDispatcher
 import no.nordicsemi.android.nrfmesh.core.common.fixedGroupAddressesForSubscriptions
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.configurator.MeshTask
-import no.nordicsemi.android.nrfmesh.core.data.configurator.compositionDataTask
+import no.nordicsemi.android.nrfmesh.core.data.configurator.Messenger
+import no.nordicsemi.android.nrfmesh.core.data.configurator.TaskStatus
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetGroups
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetWarning
-import no.nordicsemi.android.nrfmesh.core.data.preset.createApplicationKeys
-import no.nordicsemi.android.nrfmesh.core.data.preset.createGroups
 import no.nordicsemi.android.nrfmesh.core.data.preset.groups
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
-import no.nordicsemi.android.nrfmesh.core.data.preset.plan
 import no.nordicsemi.kotlin.mesh.core.model.ApplicationKey
 import no.nordicsemi.kotlin.mesh.core.model.Credentials
 import no.nordicsemi.kotlin.mesh.core.model.FixedGroupAddress
@@ -57,14 +56,20 @@ internal enum class QuickConfigurationMode { Preset, Bind, Subscribe, Publish }
  * The nodes whose configuration can be applied to the [target] node: all the other nodes of the
  * network that have been read, as there is nothing to apply from a node with no models.
  */
+internal fun MeshNetwork.presetSourceNodes(targets: Set<Uuid>): List<Node> =
+    nodes.filter { it.uuid !in targets && it.isCompositionDataReceived }
+
 internal fun MeshNetwork.presetSourceNodes(target: Uuid): List<Node> =
-    nodes.filter { it.uuid != target && it.isCompositionDataReceived }
+    presetSourceNodes(targets = setOf(target))
 
 /** Where the configuration applied in the [QuickConfigurationMode.Preset] mode comes from. */
 internal enum class PresetSource { Saved, Nodes }
 
 internal data class QuickConfigurationUiState(
-    val node: Node? = null,
+    /** The nodes that are configured, one in the Quick Configuration of a node. */
+    val nodes: List<Node> = emptyList(),
+    /** How each node is going when more than one node is configured. */
+    val nodeStates: List<NodeApplyState> = emptyList(),
     val applicationKeys: List<ApplicationKey> = emptyList(),
     val groups: List<Group> = emptyList(),
     val mode: QuickConfigurationMode = QuickConfigurationMode.Bind,
@@ -100,6 +105,9 @@ internal data class QuickConfigurationUiState(
     /** Set when the node could not be reached, in which case the remaining tasks are skipped. */
     val failure: Throwable? = null,
 ) {
+    /** The node, if only one is configured. */
+    val node: Node? get() = nodes.singleOrNull()
+
     /** The same state with another [mode], for which no models are selected yet. */
     fun withMode(mode: QuickConfigurationMode) = copy(mode = mode, selectedModels = emptySet())
 
@@ -109,7 +117,7 @@ internal data class QuickConfigurationUiState(
 
     /** Models of the node that support the operation of the current [mode]. */
     val models: List<Model>
-        get() = node?.elements.orEmpty().flatMap { it.models }.filter {
+        get() = nodes.flatMap { it.elements }.flatMap { it.models }.filter {
             when (mode) {
                 QuickConfigurationMode.Bind -> it.supportsApplicationKeyBinding
                 QuickConfigurationMode.Subscribe -> it.supportsModelSubscription
@@ -129,6 +137,16 @@ internal data class QuickConfigurationUiState(
                     selectedFixedGroups.all { model.isSubscribedTo(it as SubscriptionAddress) }
         else -> false
     }
+
+    /**
+     * The [models] of the same kind, so a model of several nodes is selected once. With one node
+     * each group has a single model.
+     */
+    val modelGroups: List<ModelGroup>
+        get() = models.groupBy { it.modelId }.map { (_, models) -> ModelGroup(models = models) }
+
+    /** Whether all the models of the [group] are configured. */
+    fun isConfigured(group: ModelGroup) = group.models.all { isConfigured(it) }
 
     /** Models that can still be selected, as they are not configured yet. */
     val selectableModels: List<Model> get() = models.filterNot { isConfigured(it) }
@@ -163,30 +181,49 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     private val repository: CoreDataRepository,
     private val presetStore: NodePresetStore,
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    @Assisted uuid: String,
+    @Assisted uuids: List<String>,
 ) : ViewModel() {
     private val scope = CoroutineScope(context = SupervisorJob() + ioDispatcher)
     private val messenger = repository.messengers.createDetached()
+    private val presetApplier = PresetApplier(repository = repository, messenger = messenger)
     private var job: Job? = null
+    private var current: Uuid? = null
 
     val uiState: StateFlow<QuickConfigurationUiState>
         field = MutableStateFlow(QuickConfigurationUiState())
 
     init {
         val network = repository.meshNetwork
+        val nodes = uuids.mapNotNull { network?.node(uuid = Uuid.parse(uuidString = it)) }
         uiState.update {
             it.copy(
-                node = network?.node(uuid = Uuid.parse(uuidString = uuid)),
+                nodes = nodes,
+                nodeStates = nodes.takeIf { it.size > 1 }?.map { node -> NodeApplyState(node = node) }
+                    .orEmpty(),
                 applicationKeys = network?.applicationKeys.orEmpty(),
                 publishKey = null,
                 groups = network?.groups.orEmpty(),
                 presets = presetStore.presets(),
                 defaultPresets = presetStore.defaultPresets(network = network),
-                sourceNodes = network?.presetSourceNodes(target = Uuid.parse(uuidString = uuid)).orEmpty()
+                sourceNodes = network?.presetSourceNodes(targets = nodes.map { it.uuid }.toSet()).orEmpty()
             )
         }
         messenger.meshTaskFlow
-            .onEach { tasks -> uiState.update { it.copy(tasks = tasks) } }
+            .onEach { tasks ->
+                uiState.update { state ->
+                    val uuid = current
+                    state.copy(
+                        tasks = tasks,
+                        nodeStates = state.nodeStates.map {
+                            if (it.node.uuid != uuid) it else it.copy(
+                                tasks = tasks,
+                                completedTasks = tasks.count { task -> task.status is TaskStatus.Completed },
+                                totalTasks = tasks.size
+                            )
+                        }
+                    )
+                }
+            }
             .launchIn(scope = scope)
         messenger.failure
             .onEach { failure -> uiState.update { it.copy(failure = failure) } }
@@ -306,6 +343,16 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
         it.copy(selectedModels = it.selectedModels.toggle(model))
     }
 
+    fun onModelGroupToggled(group: ModelGroup) = uiState.update {
+        val models = group.models.filterNot { model -> it.isConfigured(model) }.toSet()
+        if (models.isEmpty()) return@update it
+        it.copy(
+            selectedModels = if (it.selectedModels.containsAll(models)) {
+                it.selectedModels - models
+            } else it.selectedModels + models
+        )
+    }
+
     fun onAllModelsToggled() = uiState.update {
         val all = it.selectableModels.toSet()
         it.copy(selectedModels = if (it.selectedModels == all) emptySet() else all)
@@ -314,40 +361,17 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     /** Enqueues the tasks for the current selection and executes them. */
     fun onApplyPressed() {
         val state = uiState.value
+        if (state.nodes.size > 1) {
+            applyToNodes(targets = state.nodes)
+            return
+        }
         val node = state.node ?: return
         if (state.mode == QuickConfigurationMode.Preset) {
             applyPreset(node = node, preset = state.selectedPreset ?: return)
             return
         }
+        val tasks = tasksFor(node = node, state = state) ?: return
         val models = state.models.filter { it in state.selectedModels }
-        val tasks = when (state.mode) {
-            QuickConfigurationMode.Bind -> bindTasks(
-                node = node,
-                keys = state.applicationKeys.filter { it in state.selectedKeys },
-                models = models
-            )
-
-            QuickConfigurationMode.Subscribe -> subscribeTasks(
-                node = node,
-                groups = state.groups.filter { it in state.selectedGroups },
-                fixedGroups = state.fixedGroups.filter { it in state.selectedFixedGroups },
-                models = models
-            )
-
-            QuickConfigurationMode.Publish -> publishTasks(
-                node = node,
-                key = state.publishKey ?: return,
-                destination = state.destination ?: return,
-                destinationName = describe(state.destination, node.network),
-                ttl = state.ttl.toUByte(),
-                period = state.period,
-                credentials = state.credentials,
-                retransmit = state.retransmit,
-                models = models
-            )
-
-            QuickConfigurationMode.Preset -> return
-        }
         val alreadyConfigured = when (state.mode) {
             QuickConfigurationMode.Bind -> alreadyBound(
                 keys = state.applicationKeys.filter { it in state.selectedKeys },
@@ -375,6 +399,106 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     }
 
     /**
+     * The tasks that bind, subscribe or publish the selected models of the [node], or `null` if
+     * the selection is not complete.
+     */
+    private fun tasksFor(node: Node, state: QuickConfigurationUiState): List<MeshTask>? {
+        val models = node.elements.flatMap { it.models }.filter { it in state.selectedModels }
+        return when (state.mode) {
+            QuickConfigurationMode.Bind -> bindTasks(
+                node = node,
+                keys = state.applicationKeys.filter { it in state.selectedKeys },
+                models = models
+            )
+
+            QuickConfigurationMode.Subscribe -> subscribeTasks(
+                node = node,
+                groups = state.groups.filter { it in state.selectedGroups },
+                fixedGroups = state.fixedGroups.filter { it in state.selectedFixedGroups },
+                models = models
+            )
+
+            QuickConfigurationMode.Publish -> publishTasks(
+                node = node,
+                key = state.publishKey ?: return null,
+                destination = state.destination ?: return null,
+                destinationName = describe(state.destination, node.network),
+                ttl = state.ttl.toUByte(),
+                period = state.period,
+                credentials = state.credentials,
+                retransmit = state.retransmit,
+                models = models
+            )
+
+            QuickConfigurationMode.Preset -> null
+        }
+    }
+
+    /**
+     * Applies the current selection to every one of the [targets], one after the other. Each node
+     * gets what it has models for, the models that a node does not have are skipped.
+     */
+    private fun applyToNodes(targets: List<Node>) {
+        val state = uiState.value
+        job?.cancel()
+        job = scope.launch {
+            uiState.update {
+                it.copy(
+                    isExecuting = true,
+                    nodeStates = it.nodeStates.map { node ->
+                        if (node.node in targets) NodeApplyState(node = node.node) else node
+                    }
+                )
+            }
+            targets.forEach { node ->
+                current = node.uuid
+                updateNode(node.uuid) { it.copy(status = NodeApplyStatus.Configuring) }
+                val status = when (state.mode) {
+                    QuickConfigurationMode.Preset -> {
+                        val preset = state.selectedPreset ?: return@forEach
+                        val application = presetApplier.apply(node = node, preset = preset)
+                        when {
+                            application == null -> NodeApplyStatus.Unreadable
+                            application.plan.tasks.isEmpty() -> NodeApplyStatus.NothingToDo
+                            else -> messenger.status()
+                        }
+                    }
+
+                    else -> {
+                        messenger.clear()
+                        val tasks = tasksFor(node = node, state = state).orEmpty()
+                        tasks.forEach(messenger::enqueueTask)
+                        if (tasks.isEmpty()) NodeApplyStatus.NothingToDo
+                        else {
+                            messenger.execute()
+                            messenger.status()
+                        }
+                    }
+                }
+                // The tasks are read here, as the collector may not have delivered the last update.
+                val tasks = messenger.meshTaskFlow.first()
+                updateNode(node.uuid) { it.copy(status = status, tasks = tasks) }
+                current = null
+            }
+            messenger.clear()
+        }
+    }
+
+    /**
+     * A node has failed only if a task reported an error or the node could not be reached. Tasks
+     * that were already applied are not sent, so they are not failures.
+     */
+    private suspend fun Messenger.status() =
+        if (failure.value != null || meshTaskFlow.first().any { it.status is TaskStatus.Error }) {
+            NodeApplyStatus.Failed
+        } else NodeApplyStatus.Completed
+
+    private fun updateNode(uuid: Uuid, transform: (NodeApplyState) -> NodeApplyState) =
+        uiState.update { state ->
+            state.copy(nodeStates = state.nodeStates.map { if (it.node.uuid == uuid) transform(it) else it })
+        }
+
+    /**
      * Applies the [preset] to the [node].
      *
      * A node whose composition data is unknown has no elements, so it is read first and the preset
@@ -383,7 +507,6 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
     private fun applyPreset(node: Node, preset: NodePreset) {
         job?.cancel()
         job = scope.launch {
-            messenger.clear()
             uiState.update {
                 it.copy(
                     isExecuting = true,
@@ -392,40 +515,30 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
                     presetWarnings = emptyList()
                 )
             }
-            if (!node.isCompositionDataReceived) {
-                messenger.enqueueTask(compositionDataTask(node = node))
-                messenger.execute()
-                // The node could not be read, so the preset cannot be planned. Retry starts over.
-                if (!node.isCompositionDataReceived) return@launch
-                messenger.clear()
+            presetApplier.apply(node = node, preset = preset) { application ->
+                uiState.update {
+                    it.copy(
+                        applicationKeys = if (application.createdKeys) {
+                            node.network?.applicationKeys.orEmpty()
+                        } else it.applicationKeys,
+                        groups = if (application.createdGroups) {
+                            node.network?.groups.orEmpty()
+                        } else it.groups,
+                        nothingToConfigure = application.plan.tasks.isEmpty(),
+                        // What is skipped is shown by the review, so only the failures are left.
+                        presetWarnings = application.groupFailures
+                    )
+                }
             }
-            // The keys of the preset that the network does not have are created, like the groups.
-            val createdKeys = node.network?.let { preset.createApplicationKeys(network = it) }.orEmpty()
-            if (createdKeys.isNotEmpty()) {
-                uiState.update { it.copy(applicationKeys = node.network?.applicationKeys.orEmpty()) }
-                repository.save()
-            }
-            val plan = preset.plan(node = node)
-            // The groups that the preset needs are created in the network before the tasks run.
-            val failures = node.network?.let { plan.createGroups(network = it) }.orEmpty()
-            if (plan.createdGroups.isNotEmpty()) {
-                uiState.update { it.copy(groups = node.network?.groups.orEmpty()) }
-                repository.save()
-            }
-            plan.tasks.forEach(messenger::enqueueTask)
-            uiState.update {
-                it.copy(
-                    nothingToConfigure = plan.tasks.isEmpty(),
-                    // What is skipped is shown by the review, so only the failures are left.
-                    presetWarnings = failures
-                )
-            }
-            messenger.execute()
         }
     }
 
     fun onRetryPressed() {
         val state = uiState.value
+        if (state.nodes.size > 1) {
+            applyToNodes(targets = state.nodeStates.filter { it.canRetry }.map { it.node })
+            return
+        }
         val node = state.node
         val preset = state.selectedPreset
         // Until the preset is planned, there is nothing to retry but the whole process.
@@ -444,6 +557,7 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
         messenger.clear()
         uiState.update { it.copy(
                 isExecuting = false,
+                nodeStates = it.nodeStates.map { node -> NodeApplyState(node = node.node) },
                 selectedModels = emptySet(),
                 nothingToConfigure = false,
                 alreadyConfigured = emptyList(),
@@ -460,6 +574,11 @@ internal class QuickConfigurationViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(uuid: String): QuickConfigurationViewModel
+        fun create(uuids: List<String>): QuickConfigurationViewModel
     }
+}
+
+/** Models of the same kind on one or more nodes, which are selected together. */
+internal data class ModelGroup(val models: List<Model>) {
+    val first: Model get() = models.first()
 }

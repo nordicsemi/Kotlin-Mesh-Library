@@ -76,4 +76,14 @@
     <string name="label_group_subscribed_by_all">Already subscribed by all the models.</string>
     <string name="label_model_bound_to_selected">Already bound to the selected keys.</string>
     <string name="label_model_subscribed_to_selected">Already subscribed to the selected groups.</string>
+    <plurals name="label_model_on_nodes">
+        <item quantity="one">On %d node</item>
+        <item quantity="other">On %d nodes</item>
+    </plurals>
+    <string name="label_node_waiting">Waiting</string>
+    <string name="label_node_configuring">Configuring</string>
+    <string name="label_node_configuring_progress">Configuring · %1$d of %2$d</string>
+    <string name="label_node_configured">Configured</string>
+    <string name="label_node_failed">Some of the tasks failed</string>
+    <string name="label_node_unreadable">Could not read the node</string>
 </resources>

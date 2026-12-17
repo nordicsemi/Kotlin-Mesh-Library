@@ -320,6 +320,18 @@ private fun NetworkContent(
                                     contentDescription = stringResource(NodesR.string.label_save_preset)
                                 )
                             }
+                            IconButton(
+                                onClick = {
+                                    navigator.navigate(
+                                        key = QuickConfigurationKey(nodeUuids = appState.selectedNodeIds)
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoFixHigh,
+                                    contentDescription = stringResource(R.string.label_quick_configuration)
+                                )
+                            }
                             // The local provisioner node cannot be removed.
                             IconButton(
                                 enabled = remember(networkVersion, selectedCount) {

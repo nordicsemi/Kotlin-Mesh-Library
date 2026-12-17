@@ -30,7 +30,7 @@ class QuickConfigurationConfiguredTest {
         network.applicationKeys.first { it.index.toInt() == index }
 
     private fun binding(selected: Set<ApplicationKey>) = QuickConfigurationUiState(
-        node = node,
+        nodes = listOf(node),
         applicationKeys = network.applicationKeys,
         mode = QuickConfigurationMode.Bind,
         selectedKeys = selected
@@ -70,7 +70,7 @@ class QuickConfigurationConfiguredTest {
     @Test
     fun groupIsConfiguredOnlyWhenEveryModelIsSubscribedToIt() {
         val state = QuickConfigurationUiState(
-            node = node,
+            nodes = listOf(node),
             groups = network.groups,
             mode = QuickConfigurationMode.Subscribe
         )
@@ -86,5 +86,35 @@ class QuickConfigurationConfiguredTest {
     fun publishingNeverMarksAModelAsConfigured() {
         val state = binding(selected = setOf(key(0))).copy(mode = QuickConfigurationMode.Publish)
         assertFalse(state.models.any { state.isConfigured(it) })
+    }
+
+    @Test
+    fun modelsOfTheSameKindOnSeveralNodesAreSelectedTogether() {
+        val state = QuickConfigurationUiState(
+            nodes = network.nodes,
+            applicationKeys = network.applicationKeys,
+            mode = QuickConfigurationMode.Bind
+        )
+        val groups = state.modelGroups
+        // Every model is in exactly one group and a group holds models of one kind.
+        assertEquals(state.models.size, groups.sumOf { it.models.size })
+        assertTrue(groups.all { group -> group.models.all { it.modelId == group.first.modelId } })
+        // The same kind of model is not listed twice.
+        assertEquals(groups.size, groups.map { it.first.modelId }.distinct().size)
+        // The nodes of the fixture share models, so there are fewer groups than models.
+        assertTrue(groups.size < state.models.size)
+    }
+
+    @Test
+    fun groupIsConfiguredOnlyWhenAllItsModelsAre() {
+        val state = QuickConfigurationUiState(
+            nodes = network.nodes,
+            applicationKeys = network.applicationKeys,
+            mode = QuickConfigurationMode.Bind,
+            selectedKeys = setOf(key(0))
+        )
+        state.modelGroups.forEach { group ->
+            assertEquals(group.models.all { state.isConfigured(it) }, state.isConfigured(group))
+        }
     }
 }

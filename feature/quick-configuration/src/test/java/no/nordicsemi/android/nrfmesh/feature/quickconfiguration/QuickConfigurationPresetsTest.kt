@@ -33,7 +33,7 @@ class QuickConfigurationPresetsTest {
         directory.deleteRecursively()
     }
 
-    private fun state() = QuickConfigurationUiState(node = network.nodes.first())
+    private fun state() = QuickConfigurationUiState(nodes = listOf(network.nodes.first()))
 
     @Test
     fun otherNodesThatHaveBeenReadCanBeUsedAsASource() {

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -136,7 +137,7 @@ internal fun QuickConfigurationScreen(
     onPeriodChanged: (PublishPeriod) -> Unit,
     onCredentialsChanged: (Credentials) -> Unit,
     onRetransmitChanged: (Retransmit) -> Unit,
-    onModelToggled: (Model) -> Unit,
+    onModelToggled: (ModelGroup) -> Unit,
     onAllModelsToggled: () -> Unit,
     onAllKeysToggled: () -> Unit,
     onAllGroupsToggled: () -> Unit,
@@ -152,9 +153,13 @@ internal fun QuickConfigurationScreen(
     val pagerState = rememberPagerState(pageCount = { QuickConfigurationStep.entries.size })
     val currentStep = QuickConfigurationStep.entries[pagerState.currentPage]
     // All the tasks have finished, whether they succeeded, failed or were skipped.
-    val isCompleted = uiState.nothingToConfigure || (uiState.tasks.isNotEmpty() &&
+    val isCompleted = if (uiState.nodeStates.isNotEmpty()) {
+        uiState.isExecuting && uiState.nodeStates.isFinished
+    } else uiState.nothingToConfigure || (uiState.tasks.isNotEmpty() &&
             uiState.tasks.none { it.status is TaskStatus.Idle || it.status is TaskStatus.InProgress })
-    val canRetry = isCompleted && uiState.tasks.any { it.status !is TaskStatus.Completed }
+    val canRetry = isCompleted && if (uiState.nodeStates.isNotEmpty()) {
+        uiState.nodeStates.any { it.canRetry }
+    } else uiState.tasks.any { it.status !is TaskStatus.Completed }
     val canProceed = when (currentStep) {
         QuickConfigurationStep.Type -> false
         QuickConfigurationStep.Selection -> uiState.hasSelection
@@ -415,7 +420,6 @@ private fun SelectionPage(
     onAddKeyClicked: () -> Unit,
     onAddGroupClicked: () -> Unit,
 ) {
-    var presetSort by rememberSaveable { mutableStateOf(ListSort.Modified) }
     when (uiState.mode) {
         QuickConfigurationMode.Preset -> {
             PresetSourceSelector(
@@ -424,52 +428,11 @@ private fun SelectionPage(
                 onSourceChanged = onPresetSourceChanged
             )
             when (uiState.presetSource) {
-                PresetSource.Saved -> {
-                    val hasDefaults = uiState.defaultPresets.isNotEmpty()
-                    // The sections are named only when there are presets that come with the app.
-                    if (hasDefaults) {
-                        SectionTitle(title = stringResource(R.string.label_default_presets))
-                        uiState.defaultPresets.forEach { preset ->
-                            PresetRow(
-                                icon = Icons.Outlined.BookmarkBorder,
-                                title = preset.name,
-                                subtitle = null,
-                                elements = preset.elementCount,
-                                models = preset.modelCount,
-                                onClick = { onPresetSelected(preset) }
-                            )
-                        }
-                        SortableSectionTitle(
-                            title = stringResource(R.string.label_user_presets),
-                            sort = presetSort,
-                            onSortChanged = { presetSort = it }
-                        )
-                    }
-                    if (uiState.presets.isEmpty() && !hasDefaults) {
-                        MeshNoItemsAvailable(
-                            modifier = Modifier.fillMaxWidth(),
-                            imageVector = Icons.Outlined.BookmarkBorder,
-                            title = stringResource(R.string.label_no_presets)
-                        )
-                    } else if (uiState.presets.isEmpty()) {
-                        ElevatedCardItem(
-                            imageVector = Icons.Outlined.BookmarkBorder,
-                            title = stringResource(R.string.label_no_presets),
-                            subtitle = stringResource(R.string.label_no_user_presets_hint),
-                            subtitlesMaxLines = 4
-                        )
-                    }
-                    uiState.presets.sortedBy(presetSort).forEach { preset ->
-                        PresetRow(
-                            icon = Icons.Outlined.BookmarkBorder,
-                            title = preset.name,
-                            subtitle = null,
-                            elements = preset.elementCount,
-                            models = preset.modelCount,
-                            onClick = { onPresetSelected(preset) }
-                        )
-                    }
-                }
+                PresetSource.Saved -> PresetList(
+                    defaultPresets = uiState.defaultPresets,
+                    presets = uiState.presets,
+                    onPresetSelected = onPresetSelected
+                )
 
                 PresetSource.Nodes -> {
                     if (uiState.sourceNodes.isEmpty()) {
@@ -620,7 +583,7 @@ private fun SelectionPage(
                 verticalArrangement = Arrangement.spacedBy(space = 8.dp)
             ) {
                 Destination(
-                    network = uiState.node?.network,
+                    network = uiState.nodes.firstOrNull()?.network,
                     destination = uiState.destination,
                     onDestinationSelected = onDestinationSelected
                 )
@@ -660,10 +623,10 @@ private fun SelectionMark(selected: Boolean, configured: Boolean) {
 @Composable
 private fun ModelsPage(
     uiState: QuickConfigurationUiState,
-    onModelToggled: (Model) -> Unit,
+    onModelToggled: (ModelGroup) -> Unit,
     onAllModelsToggled: () -> Unit,
 ) {
-    val models = uiState.models
+    val groups = uiState.modelGroups
     SelectableHeader(
         title = stringResource(R.string.label_models),
         allSelected = uiState.selectableModels.isNotEmpty() &&
@@ -672,7 +635,7 @@ private fun ModelsPage(
         onSelectAllClicked = onAllModelsToggled,
         showAdd = false
     )
-    if (models.isEmpty()) {
+    if (groups.isEmpty()) {
         MeshNoItemsAvailable(
             modifier = Modifier.fillMaxWidth(),
             imageVector = Icons.Outlined.Widgets,
@@ -680,12 +643,20 @@ private fun ModelsPage(
         )
         return
     }
-    models.forEach { model ->
+    groups.forEach { group ->
+        val model = group.first
+        val configured = uiState.isConfigured(group)
+        val selectable = group.models.filterNot { uiState.isConfigured(it) }
         ElevatedCardItem(
             imageVector = Icons.Outlined.Widgets,
             title = model.name(),
             subtitle = listOfNotNull(
-                model.parentElement?.let {
+                // A model of several nodes is listed once, so it is not tied to one element.
+                if (uiState.nodes.size > 1) pluralStringResource(
+                    R.plurals.label_model_on_nodes,
+                    group.models.size,
+                    group.models.size
+                ) else model.parentElement?.let {
                     val name = it.name ?: stringResource(R.string.label_element_n, it.index + 1)
                     stringResource(
                         R.string.label_element_with_address,
@@ -693,20 +664,19 @@ private fun ModelsPage(
                         "0x${it.unicastAddress.address.toHexString(HexFormat.UpperCase)}"
                     )
                 },
-                if (!uiState.isConfigured(model)) null else stringResource(
+                if (!configured) null else stringResource(
                     if (uiState.mode == QuickConfigurationMode.Bind) R.string.label_model_bound_to_selected
                     else R.string.label_model_subscribed_to_selected
                 )
             ).joinToString("\n"),
             subtitlesMaxLines = 2,
-            subtitleTextColor = if (uiState.isConfigured(model)) successColor
-            else LocalTextStyle.current.color,
-            enabled = !uiState.isConfigured(model),
-            onClick = { onModelToggled(model) },
+            subtitleTextColor = if (configured) successColor else LocalTextStyle.current.color,
+            enabled = !configured,
+            onClick = { onModelToggled(group) },
             titleAction = {
                 SelectionMark(
-                    selected = model in uiState.selectedModels,
-                    configured = uiState.isConfigured(model)
+                    selected = selectable.isNotEmpty() && uiState.selectedModels.containsAll(selectable),
+                    configured = configured
                 )
             }
         )
@@ -719,6 +689,22 @@ private fun ConfigurationPage(
     scrollState: ScrollState,
     viewportHeight: Int,
 ) {
+    // Several nodes are listed one after the other, each with its own tasks.
+    if (uiState.nodeStates.isNotEmpty()) {
+        uiState.nodeStates.forEach { state ->
+            SectionTitle(title = state.node.name)
+            if (state.tasks.isEmpty()) NodeApplyRow(state = state)
+            else state.tasks.forEach { task ->
+                ElevatedCardItem(
+                    imageVector = task.icon,
+                    title = task.label,
+                    subtitle = task.status.description(),
+                    subtitleTextColor = task.status.color()
+                )
+            }
+        }
+        return
+    }
     // The list follows the task being executed until the user scrolls it, and again after a retry.
     var followTasks by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(scrollState) {
@@ -800,6 +786,80 @@ private fun ConfigurationPage(
     }
 }
 
+/** The presets that come with the app and the presets saved by the user. */
+@Composable
+internal fun PresetList(
+    defaultPresets: List<NodePreset>,
+    presets: List<NodePreset>,
+    onPresetSelected: (NodePreset) -> Unit,
+) {
+    var presetSort by rememberSaveable { mutableStateOf(ListSort.Modified) }
+    val hasDefaults = defaultPresets.isNotEmpty()
+    // The sections are named only when there are presets that come with the app.
+    if (hasDefaults) {
+        SectionTitle(title = stringResource(R.string.label_default_presets))
+        defaultPresets.forEach { preset ->
+            PresetRow(
+                icon = Icons.Outlined.BookmarkBorder,
+                title = preset.name,
+                subtitle = null,
+                elements = preset.elementCount,
+                models = preset.modelCount,
+                onClick = { onPresetSelected(preset) }
+            )
+        }
+        SortableSectionTitle(
+            title = stringResource(R.string.label_user_presets),
+            sort = presetSort,
+            onSortChanged = { presetSort = it }
+        )
+    }
+    if (presets.isEmpty() && !hasDefaults) {
+        MeshNoItemsAvailable(
+            modifier = Modifier.fillMaxWidth(),
+            imageVector = Icons.Outlined.BookmarkBorder,
+            title = stringResource(R.string.label_no_presets)
+        )
+    } else if (presets.isEmpty()) {
+        ElevatedCardItem(
+            imageVector = Icons.Outlined.BookmarkBorder,
+            title = stringResource(R.string.label_no_presets),
+            subtitle = stringResource(R.string.label_no_user_presets_hint),
+            subtitlesMaxLines = 4
+        )
+    }
+    presets.sortedBy(presetSort).forEach { preset ->
+        PresetRow(
+            icon = Icons.Outlined.BookmarkBorder,
+            title = preset.name,
+            subtitle = null,
+            elements = preset.elementCount,
+            models = preset.modelCount,
+            onClick = { onPresetSelected(preset) }
+        )
+    }
+}
+
+/** How a node that is configured together with other nodes is going, before it has any tasks. */
+@Composable
+private fun NodeApplyRow(state: NodeApplyState) {
+    ElevatedCardItem(
+        imageVector = when (state.status) {
+            NodeApplyStatus.Completed, NodeApplyStatus.NothingToDo -> Icons.Outlined.CheckCircle
+            NodeApplyStatus.Failed, NodeApplyStatus.Unreadable -> Icons.Outlined.ErrorOutline
+            else -> Icons.Outlined.DeviceHub
+        },
+        title = when (state.status) {
+            NodeApplyStatus.Waiting -> stringResource(R.string.label_node_waiting)
+            NodeApplyStatus.Configuring -> stringResource(R.string.label_node_configuring)
+            NodeApplyStatus.Completed -> stringResource(R.string.label_node_configured)
+            NodeApplyStatus.NothingToDo -> stringResource(R.string.label_no_configuration_required)
+            NodeApplyStatus.Failed -> stringResource(R.string.label_node_failed)
+            NodeApplyStatus.Unreadable -> stringResource(R.string.label_node_unreadable)
+        },
+    )
+}
+
 /** Segmented buttons to choose between the saved presets and the configuration of other nodes. */
 @Composable
 private fun PresetSourceSelector(
@@ -835,7 +895,7 @@ private fun PresetSourceSelector(
 
 /** A saved preset or a node that can be selected, with how many elements and models it has. */
 @Composable
-private fun PresetRow(
+internal fun PresetRow(
     icon: ImageVector,
     title: String,
     subtitle: String?,
@@ -870,7 +930,7 @@ private fun ReviewPage(
     onAllocateRangeClicked: () -> Unit,
 ) {
     val preset = uiState.selectedPreset ?: return
-    val node = uiState.node
+    val nodes = uiState.nodes
     val placement = uiState.presetGroups
     if (preset.node.appKeys.isNotEmpty()) {
         SectionTitle(title = stringResource(R.string.label_application_keys))
@@ -885,7 +945,7 @@ private fun ReviewPage(
                 subtitle = stringResource(
                     when {
                         key == null -> R.string.label_key_not_available
-                        node?.knows(key) == true -> R.string.label_key_on_node
+                        nodes.isNotEmpty() && nodes.all { it.knows(key) } -> R.string.label_key_on_node
                         else -> R.string.label_key_sent_to_node
                     }
                 ),
@@ -894,14 +954,14 @@ private fun ReviewPage(
         }
     }
     val provisioner = placement?.provisioner?.name.orEmpty()
-    val network = node?.network
-    val nodeElements = node?.elements.orEmpty()
-    // The models of the preset that the node has.
+    val network = nodes.firstOrNull()?.network
+    // The models of the preset that any of the nodes has.
     val present = mutableListOf<Pair<Int, Model>>()
     preset.node.elements.forEachIndexed { index, element ->
-        val target = nodeElements.getOrNull(index) ?: return@forEachIndexed
         element.models.forEach { model ->
-            if (target.model(modelId = model.modelId) != null) present += index to model
+            if (nodes.any { it.elements.getOrNull(index)?.model(modelId = model.modelId) != null }) {
+                present += index to model
+            }
         }
     }
 
