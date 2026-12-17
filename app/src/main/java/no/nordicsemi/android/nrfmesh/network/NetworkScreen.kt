@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import no.nordicsemi.android.nrfmesh.core.navigation.NodeSelectionAction
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -308,12 +307,6 @@ private fun NetworkContent(
                     },
                     actions = {
                         if (selecting) {
-                            IconButton(onClick = { appState.selectionAction = NodeSelectionAction.Share }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Share,
-                                    contentDescription = stringResource(NodesR.string.label_share)
-                                )
-                            }
                             IconButton(onClick = { appState.selectionAction = NodeSelectionAction.SavePreset }) {
                                 Icon(
                                     imageVector = Icons.Outlined.BookmarkAdd,

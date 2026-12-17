@@ -1,5 +1,20 @@
 package no.nordicsemi.android.nrfmesh.feature.presets
 
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -48,13 +63,22 @@ fun PresetsScreen(
     snackbarHostState: SnackbarHostState,
     refresh: () -> Unit,
     onDelete: (NodePreset) -> Unit,
+    onShare: (List<NodePreset>) -> List<File>,
 ) {
     val resources = LocalResources.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Presets that were swiped away. They are deleted when the snackbar is dismissed, unless the
     // user undoes it.
     var swiped by remember { mutableStateOf(setOf<String>()) }
     var sort by rememberSaveable { mutableStateOf(ListSort.Modified) }
+    // The user presets that were selected with a long press, kept by their ids.
+    var selectedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val selected = presets.filter { it.id in selectedIds && it.id !in swiped }
+    val onToggle: (NodePreset) -> Unit = { preset ->
+        selectedIds = if (preset.id in selectedIds) selectedIds - preset.id else selectedIds + preset.id
+    }
+    BackHandler(enabled = selected.isNotEmpty()) { selectedIds = emptyList() }
     // The list may have changed since the screen was last shown.
     LaunchedEffect(Unit) { refresh() }
     if (presets.isEmpty() && defaults.isEmpty()) {
@@ -88,7 +112,26 @@ fun PresetsScreen(
                     .padding(bottom = 8.dp),
                 title = stringResource(R.string.label_presets_user),
                 sort = sort,
-                onSortChanged = { sort = it }
+                onSortChanged = { sort = it },
+                // The presets are not reordered while they are selected.
+                showSort = selected.isEmpty(),
+                actions = {
+                    // Once presets are selected, the title offers to share or to clear them.
+                    if (selected.isNotEmpty()) {
+                        IconButton(onClick = { selectedIds = emptyList() }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.label_clear_selection)
+                            )
+                        }
+                        IconButton(onClick = { share(context = context, files = onShare(selected)) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.label_share)
+                            )
+                        }
+                    }
+                }
             )
             if (presets.all { it.id in swiped }) {
                 ElevatedCardItem(
@@ -139,7 +182,14 @@ fun PresetsScreen(
                             }
                         }
                     ) {
-                        PresetItem(preset = preset, padded = false)
+                        PresetItem(
+                            preset = preset,
+                            padded = false,
+                            isSelected = preset.id in selectedIds,
+                            // A tap selects too once the selection has started.
+                            onClick = { if (selected.isNotEmpty()) onToggle(preset) },
+                            onLongClick = { onToggle(preset) }
+                        )
                     }
                 }
             }
@@ -149,12 +199,26 @@ fun PresetsScreen(
 }
 
 @Composable
-private fun PresetItem(preset: NodePreset, padded: Boolean = true) {
+private fun PresetItem(
+    preset: NodePreset,
+    padded: Boolean = true,
+    isSelected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
     ElevatedCardItem(
-        modifier = if (padded) Modifier
+        modifier = (if (padded) Modifier
             .padding(horizontal = 16.dp)
-            .padding(bottom = 8.dp) else Modifier,
-        imageVector = Icons.Outlined.BookmarkBorder,
+            .padding(bottom = 8.dp) else Modifier)
+            .then(
+                if (onLongClick == null) Modifier else Modifier
+                    .clip(shape = CardDefaults.outlinedShape)
+                    .combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+            ),
+        colors = if (isSelected) CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ) else CardDefaults.outlinedCardColors(),
+        imageVector = if (isSelected) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder,
         title = preset.name,
         subtitle = buildString {
             append(
@@ -183,4 +247,18 @@ private fun PresetItem(preset: NodePreset, padded: Boolean = true) {
             }
         }
     )
+}
+
+/** Shares the [files] with the app picked in the Android Sharesheet. */
+private fun share(context: Context, files: List<File>) {
+    if (files.isEmpty()) return
+    val uris = ArrayList(files.map {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+    })
+    val intent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+        .setType("application/json")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (uris.size == 1) intent.putExtra(Intent.EXTRA_STREAM, uris.first())
+    else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    context.startActivity(Intent.createChooser(intent, null))
 }

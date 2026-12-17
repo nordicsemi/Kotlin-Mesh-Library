@@ -15,6 +15,8 @@
     <string name="label_presets_default">In-App</string>
     <string name="label_presets_user">User presets</string>
     <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
+    <string name="label_share">Share</string>
+    <string name="label_clear_selection">Clear selection</string>
     <string name="label_preset_deleted">%1$s deleted.</string>
     <string name="action_preset_undo">Undo</string>
 </resources>

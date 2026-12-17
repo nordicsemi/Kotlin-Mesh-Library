@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Actions of the app bar that apply to the nodes selected in the list of nodes. */
-enum class NodeSelectionAction { Share, SavePreset, Remove }
+enum class NodeSelectionAction { SavePreset, Remove }
 
 /**
  * AppState is a class that holds the current state of the application.

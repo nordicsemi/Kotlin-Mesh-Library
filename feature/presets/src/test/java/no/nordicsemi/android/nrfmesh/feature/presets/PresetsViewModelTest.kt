@@ -44,7 +44,11 @@ class PresetsViewModelTest {
         directory.deleteRecursively()
     }
 
-    private fun viewModel() = PresetsViewModel(presetStore = store, network = { null })
+    private fun viewModel() = PresetsViewModel(
+        presetStore = store,
+        network = { null },
+        exportDirectory = File(directory, "shared")
+    )
 
     /** The presets are read on another thread, so wait until the list has the expected size. */
     private fun PresetsViewModel.waitForPresets(count: Int): List<NodePreset> = runBlocking {
@@ -85,5 +89,15 @@ class PresetsViewModelTest {
         store.save(node = light.node, name = "Another")
         viewModel.refresh()
         assertTrue(viewModel.waitForPresets(3).any { it.id == "Another" })
+    }
+
+    @Test
+    fun exportWritesOneFilePerPreset() {
+        val viewModel = viewModel()
+        val presets = viewModel.waitForPresets(count = 2)
+        val files = viewModel.export(presets)
+        assertEquals(presets.size, files.size)
+        assertEquals(files.size, files.map { it.name }.toSet().size)
+        files.forEach { assertTrue(it.extension == "json" && it.readText().isNotBlank()) }
     }
 }

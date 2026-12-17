@@ -33,7 +33,6 @@ fun EntryProviderScope<NavKey>.nodesEntry(
             selectionAction = appState.selectionAction,
             onSelectionActionHandled = { appState.selectionAction = null },
             onSavePresets = viewModel::onSavePresets,
-            onShare = viewModel::onShare,
             onRemove = viewModel::onRemove,
             addNode = { navigator.navigate(key = ProvisioningKey) }
         )

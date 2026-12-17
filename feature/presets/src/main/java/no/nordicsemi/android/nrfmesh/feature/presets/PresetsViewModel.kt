@@ -1,8 +1,10 @@
 package no.nordicsemi.android.nrfmesh.feature.presets
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,19 +15,26 @@ import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
 class PresetsViewModel internal constructor(
     private val presetStore: NodePresetStore,
     private val network: () -> MeshNetwork?,
+    private val exportDirectory: File,
 ) : ViewModel() {
 
     @Inject
     internal constructor(
         presetStore: NodePresetStore,
         repository: CoreDataRepository,
-    ) : this(presetStore = presetStore, network = { repository.meshNetwork })
+        @ApplicationContext context: Context,
+    ) : this(
+        presetStore = presetStore,
+        network = { repository.meshNetwork },
+        exportDirectory = File(context.cacheDir, "shared")
+    )
 
     private val _presets = MutableStateFlow<List<NodePreset>>(emptyList())
 
@@ -57,6 +66,22 @@ class PresetsViewModel internal constructor(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { presetStore.delete(preset.id) }
             refresh()
+        }
+    }
+
+    /**
+     * Writes each of the [presets] to a file that can be shared. The files do not hold the device
+     * keys.
+     */
+    fun export(presets: List<NodePreset>): List<File> {
+        exportDirectory.deleteRecursively()
+        exportDirectory.mkdirs()
+        return presets.mapIndexed { index, preset ->
+            val name = preset.name.map { if (it.isLetterOrDigit() || it in " -_()") it else '_' }
+                .joinToString("").trim().ifBlank { "Preset" }
+            // The index keeps the files of the presets with the same name apart.
+            File(exportDirectory, "$name ${index + 1}.json")
+                .apply { writeText(presetStore.export(preset.node)) }
         }
     }
 }

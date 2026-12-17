@@ -2,6 +2,7 @@ package no.nordicsemi.android.nrfmesh.core.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -31,7 +32,7 @@ enum class ListSort {
 
 /**
  * A [SectionTitle] with a button at the end that opens a menu to choose how the items of the
- * section are [sort]ed.
+ * section are [sort]ed. The [actions] are shown before the sort button, which is hidden when [showSort] is false.
  */
 @Composable
 fun SortableSectionTitle(
@@ -39,6 +40,8 @@ fun SortableSectionTitle(
     title: String,
     sort: ListSort,
     onSortChanged: (ListSort) -> Unit,
+    showSort: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     Row(
@@ -46,8 +49,9 @@ fun SortableSectionTitle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         SectionTitle(modifier = Modifier.weight(1f), title = title)
+        actions()
         // The menu is anchored to the box, so it opens below the button.
-        Box {
+        if (showSort) Box {
             IconButton(onClick = { expanded = true }) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Sort,
