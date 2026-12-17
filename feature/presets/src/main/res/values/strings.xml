@@ -16,6 +16,20 @@
     <string name="label_presets_user">User presets</string>
     <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
     <string name="label_share">Share</string>
+    <string name="label_preset_import">Import</string>
+    <string name="action_preset_import">Import</string>
+    <string name="action_preset_cancel">Cancel</string>
+    <plurals name="label_preset_import_title">
+        <item quantity="one">Import preset</item>
+        <item quantity="other">Import %d presets</item>
+    </plurals>
+    <string name="label_preset_import_network">This is a network, not a preset.</string>
+    <string name="label_preset_import_no_models">This preset has no models.</string>
+    <string name="label_preset_import_invalid">This is not a valid preset.</string>
+    <plurals name="label_preset_import_invalid_many">
+        <item quantity="one">%d file could not be imported.</item>
+        <item quantity="other">%d files could not be imported.</item>
+    </plurals>
     <string name="label_clear_selection">Clear selection</string>
     <string name="label_preset_deleted">%1$s deleted.</string>
     <string name="action_preset_undo">Undo</string>

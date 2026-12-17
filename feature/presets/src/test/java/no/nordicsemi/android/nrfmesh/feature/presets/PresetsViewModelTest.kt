@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import no.nordicsemi.android.nrfmesh.core.data.preset.DirectoryPresetStorage
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetImport
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import java.io.File
 import kotlin.test.AfterTest
@@ -99,5 +100,38 @@ class PresetsViewModelTest {
         assertEquals(presets.size, files.size)
         assertEquals(files.size, files.map { it.name }.toSet().size)
         files.forEach { assertTrue(it.extension == "json" && it.readText().isNotBlank()) }
+    }
+
+    @Test
+    fun exportedPresetsCanBeImportedBack() {
+        val viewModel = viewModel()
+        val presets = viewModel.waitForPresets(count = 2)
+        val imported = viewModel.export(presets).map { viewModel.parse(it.readText()) }
+        assertTrue(imported.all { it is PresetImport.Valid })
+        assertEquals(
+            presets.map { it.modelCount }.sorted(),
+            imported.filterIsInstance<PresetImport.Valid>().map { it.preset.modelCount }.sorted()
+        )
+    }
+
+    @Test
+    fun importedPresetsAreListedAndNeverReplaceTheExistingOnes() {
+        val viewModel = viewModel()
+        val fixture = viewModel.waitForPresets(count = 2).first { it.id == "Fixture" }
+        val valid = viewModel.parse(viewModel.export(listOf(fixture)).single().readText())
+        viewModel.import(listOf(valid as PresetImport.Valid, valid))
+        val presets = viewModel.waitForPresets(count = 4)
+        assertEquals(4, presets.map { it.id }.toSet().size)
+        assertTrue(File(user, "Fixture.json").exists())
+    }
+
+    @Test
+    fun aNetworkOrAnEmptyFileIsNotImported() {
+        val viewModel = viewModel()
+        viewModel.waitForPresets(count = 2)
+        assertEquals(PresetImport.Network, viewModel.parse("""{"meshUUID":"A","nodes":[]}"""))
+        assertEquals(PresetImport.NotAPreset, viewModel.parse(""))
+        viewModel.import(emptyList())
+        assertEquals(2, viewModel.presets.value.size)
     }
 }

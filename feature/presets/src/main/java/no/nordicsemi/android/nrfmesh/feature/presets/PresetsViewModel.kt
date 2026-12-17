@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetImport
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import java.io.File
 import javax.inject.Inject
@@ -82,6 +83,17 @@ class PresetsViewModel internal constructor(
             // The index keeps the files of the presets with the same name apart.
             File(exportDirectory, "$name ${index + 1}.json")
                 .apply { writeText(presetStore.export(preset.node)) }
+        }
+    }
+
+    /** Tells whether the [text] of a file can be imported as a preset. */
+    fun parse(text: String): PresetImport = presetStore.parse(text)
+
+    /** Saves the [presets] that were [parse]d and reads the presets again. */
+    fun import(presets: List<PresetImport.Valid>) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { presets.forEach { presetStore.import(it) } }
+            refresh()
         }
     }
 }

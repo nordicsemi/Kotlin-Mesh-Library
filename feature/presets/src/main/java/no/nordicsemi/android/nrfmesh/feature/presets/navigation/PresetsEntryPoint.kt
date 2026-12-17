@@ -32,7 +32,9 @@ fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState) {
             snackbarHostState = appState.snackbarHostState,
             refresh = viewModel::refresh,
             onDelete = viewModel::delete,
-            onShare = viewModel::export
+            onShare = viewModel::export,
+            onParse = viewModel::parse,
+            onImport = viewModel::import
         )
     }
 }

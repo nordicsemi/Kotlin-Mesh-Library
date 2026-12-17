@@ -1,5 +1,15 @@
 package no.nordicsemi.android.nrfmesh.feature.presets
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import no.nordicsemi.android.nrfmesh.core.data.preset.PresetImport
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -64,6 +74,8 @@ fun PresetsScreen(
     refresh: () -> Unit,
     onDelete: (NodePreset) -> Unit,
     onShare: (List<NodePreset>) -> List<File>,
+    onParse: (String) -> PresetImport,
+    onImport: (List<PresetImport.Valid>) -> Unit,
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -79,6 +91,47 @@ fun PresetsScreen(
         selectedIds = if (preset.id in selectedIds) selectedIds - preset.id else selectedIds + preset.id
     }
     BackHandler(enabled = selected.isNotEmpty()) { selectedIds = emptyList() }
+    // The presets in the files that were picked, which are saved once the user confirms.
+    var toImport by remember { mutableStateOf(listOf<PresetImport.Valid>()) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val results = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()?.let(onParse) ?: PresetImport.NotAPreset
+                }
+            }
+            toImport = results.filterIsInstance<PresetImport.Valid>()
+            val failed = results.filterNot { it is PresetImport.Valid }
+            if (failed.isNotEmpty()) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    message = if (failed.size == 1) resources.getString(
+                        when (failed.single()) {
+                            PresetImport.Network -> R.string.label_preset_import_network
+                            PresetImport.NoModels -> R.string.label_preset_import_no_models
+                            else -> R.string.label_preset_import_invalid
+                        }
+                    ) else resources.getQuantityString(
+                        R.plurals.label_preset_import_invalid_many, failed.size, failed.size
+                    ),
+                    duration = SnackbarDuration.Long
+                )
+            }
+        }
+    }
+    if (toImport.isNotEmpty()) {
+        ImportPresetsDialog(
+            presets = toImport.map { it.preset },
+            onConfirm = {
+                onImport(toImport)
+                toImport = emptyList()
+            },
+            onDismiss = { toImport = emptyList() }
+        )
+    }
     // The list may have changed since the screen was last shown.
     LaunchedEffect(Unit) { refresh() }
     if (presets.isEmpty() && defaults.isEmpty()) {
@@ -117,7 +170,20 @@ fun PresetsScreen(
                 showSort = selected.isEmpty(),
                 actions = {
                     // Once presets are selected, the title offers to share or to clear them.
-                    if (selected.isNotEmpty()) {
+                    if (selected.isEmpty()) {
+                        IconButton(
+                            onClick = {
+                                importLauncher.launch(
+                                    arrayOf("application/json", "application/octet-stream", "text/plain")
+                                )
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.FileOpen,
+                                contentDescription = stringResource(R.string.label_preset_import)
+                            )
+                        }
+                    } else {
                         IconButton(onClick = { selectedIds = emptyList() }) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
@@ -246,6 +312,48 @@ private fun PresetItem(
                 )
             }
         }
+    )
+}
+
+/** Shows what is in the files that were picked and asks whether to save them as presets. */
+@Composable
+private fun ImportPresetsDialog(
+    presets: List<NodePreset>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(pluralStringResource(R.plurals.label_preset_import_title, presets.size, presets.size))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                presets.forEach { preset ->
+                    Column {
+                        Text(text = preset.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = stringResource(
+                                R.string.label_presets_summary,
+                                pluralStringResource(
+                                    R.plurals.label_presets_count_elements,
+                                    preset.elementCount,
+                                    preset.elementCount
+                                ),
+                                pluralStringResource(
+                                    R.plurals.label_presets_count_models,
+                                    preset.modelCount,
+                                    preset.modelCount
+                                )
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_preset_import)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_preset_cancel)) } }
     )
 }
 

@@ -63,6 +63,15 @@ class NodePresetStore(
         return checkNotNull(read(id)) { "Unable to read the saved preset" }
     }
 
+    /**
+     * Tells whether the [text] of a file can be imported as a preset. Nothing is saved, so the
+     * result can be shown before the user decides to [import] it.
+     */
+    fun parse(text: String): PresetImport = parsePreset(text)
+
+    /** Saves a preset that was [parse]d, under its own name or a numbered one if it is taken. */
+    fun import(preset: PresetImport.Valid): NodePreset = save(node = preset.preset.node)
+
     /** The configuration of the [node] as it is saved in a preset, which does not hold its device key. */
     fun export(node: Node): String = NodeConfiguration.encode(node)
 
