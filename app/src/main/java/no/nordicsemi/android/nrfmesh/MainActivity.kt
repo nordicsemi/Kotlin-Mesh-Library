@@ -18,6 +18,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import no.nordicsemi.android.common.theme.NordicActivity
 import no.nordicsemi.android.common.theme.NordicTheme
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
+import no.nordicsemi.android.nrfmesh.feature.presets.IncomingPresets
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -25,6 +26,9 @@ class MainActivity : NordicActivity() {
 
     @Inject
     lateinit var repository: CoreDataRepository
+
+    @Inject
+    lateinit var incomingPresets: IncomingPresets
 
     // Listens to Bluetooth being turned on while the app is visible.
     private val bluetoothStateReceiver = object : BroadcastReceiver() {
@@ -37,6 +41,9 @@ class MainActivity : NordicActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A file that was opened or shared with the app starts it. After a rotation the same
+        // intent is delivered again, but the file has been taken already.
+        if (savedInstanceState == null) incomingPresets.offer(intent)
         // Permissions don't broadcast changes, so re-check whenever the activity is resumed,
         // e.g. after a permission dialog or returning from the system settings.
         lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -62,6 +69,13 @@ class MainActivity : NordicActivity() {
                 MeshApp()
             }
         }
+    }
+
+    // The app is already open when another file is opened or shared with it.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingPresets.offer(intent)
     }
 
     /**

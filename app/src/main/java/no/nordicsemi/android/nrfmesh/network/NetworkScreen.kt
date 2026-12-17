@@ -49,6 +49,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import no.nordicsemi.android.nrfmesh.feature.presets.IncomingPresetsViewModel
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -215,6 +219,16 @@ private fun NetworkContent(
         }
     }
     val navigator = remember { Navigator(appState.navigationState) }
+    // Presets that other apps opened or shared with this app are imported from the Presets screen.
+    val incomingPresets by hiltViewModel<IncomingPresetsViewModel>().files.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingPresets.isNotEmpty()) {
+        if (incomingPresets.isEmpty() || appState.navigationState.currentKey is PresetsContentKey) {
+            return@LaunchedEffect
+        }
+        val settings = MESH_TOP_LEVEL_NAV_ITEMS.keys.filterIsInstance<SettingsKey>().first()
+        navigator.navigate(key = settings)
+        navigator.navigateFrom(parent = settings, key = PresetsContentKey)
+    }
     NavigationSuiteScaffold(
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {

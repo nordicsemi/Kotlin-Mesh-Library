@@ -11,6 +11,7 @@ import no.nordicsemi.android.nrfmesh.core.data.preset.PresetImport
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.outlined.Check
@@ -78,6 +79,8 @@ fun PresetsScreen(
     onShare: (List<NodePreset>) -> List<File>,
     onParse: (String) -> PresetImport,
     onImport: (List<PresetImport.Valid>) -> Unit,
+    incoming: List<Uri>,
+    onIncomingHandled: () -> Unit,
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -95,34 +98,44 @@ fun PresetsScreen(
     BackHandler(enabled = selected.isNotEmpty()) { selectedIds = emptyList() }
     // The presets in the files that were picked, which are saved once the user confirms.
     var toImport by remember { mutableStateOf(listOf<PresetImport.Valid>()) }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val results = withContext(Dispatchers.IO) {
-                uris.map { uri ->
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    }.getOrNull()?.let(onParse) ?: PresetImport.NotAPreset
-                }
-            }
-            toImport = results.filterIsInstance<PresetImport.Valid>()
-            val failed = results.filterNot { it is PresetImport.Valid }
-            if (failed.isNotEmpty()) {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = if (failed.size == 1) resources.getString(
-                        when (failed.single()) {
-                            PresetImport.Network -> R.string.label_preset_import_network
-                            PresetImport.NoModels -> R.string.label_preset_import_no_models
-                            else -> R.string.label_preset_import_invalid
-                        }
-                    ) else resources.getQuantityString(
-                        R.plurals.label_preset_import_invalid_many, failed.size, failed.size
-                    ),
-                    duration = SnackbarDuration.Long
-                )
+    // Reads the files, shows the ones that can be imported and tells about the others.
+    suspend fun readFiles(uris: List<Uri>) {
+        val results = withContext(Dispatchers.IO) {
+            uris.map { uri ->
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()?.let(onParse) ?: PresetImport.NotAPreset
             }
         }
+        toImport = results.filterIsInstance<PresetImport.Valid>()
+        val failed = results.filterNot { it is PresetImport.Valid }
+        if (failed.isNotEmpty()) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = if (failed.size == 1) resources.getString(
+                    when (failed.single()) {
+                        PresetImport.Network -> R.string.label_preset_import_network
+                        PresetImport.NoModels -> R.string.label_preset_import_no_models
+                        else -> R.string.label_preset_import_invalid
+                    }
+                ) else resources.getQuantityString(
+                    R.plurals.label_preset_import_invalid_many, failed.size, failed.size
+                ),
+                duration = SnackbarDuration.Long
+            )
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch { readFiles(uris) }
+    }
+    // Files that other apps opened or shared with this app are read the same way.
+    LaunchedEffect(incoming) {
+        if (incoming.isEmpty()) return@LaunchedEffect
+        val files = incoming
+        // Clearing them changes the key of this effect, so they are read in the scope of the screen.
+        onIncomingHandled()
+        scope.launch { readFiles(files) }
     }
     if (toImport.isNotEmpty()) {
         ImportPresetsDialog(

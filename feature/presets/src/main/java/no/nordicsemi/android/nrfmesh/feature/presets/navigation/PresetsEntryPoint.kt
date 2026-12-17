@@ -26,6 +26,7 @@ fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState) {
         val viewModel = hiltViewModel<PresetsViewModel>()
         val presets by viewModel.presets.collectAsStateWithLifecycle()
         val defaults by viewModel.defaults.collectAsStateWithLifecycle()
+        val incoming by viewModel.incoming.collectAsStateWithLifecycle()
         PresetsScreen(
             presets = presets,
             defaults = defaults,
@@ -34,7 +35,9 @@ fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState) {
             onDelete = viewModel::delete,
             onShare = viewModel::export,
             onParse = viewModel::parse,
-            onImport = viewModel::import
+            onImport = viewModel::import,
+            incoming = incoming,
+            onIncomingHandled = viewModel::onIncomingHandled
         )
     }
 }

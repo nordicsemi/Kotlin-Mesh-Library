@@ -24,6 +24,7 @@ class PresetsViewModel internal constructor(
     private val presetStore: NodePresetStore,
     private val network: () -> MeshNetwork?,
     private val exportDirectory: File,
+    private val incomingPresets: IncomingPresets = IncomingPresets(),
 ) : ViewModel() {
 
     @Inject
@@ -31,10 +32,12 @@ class PresetsViewModel internal constructor(
         presetStore: NodePresetStore,
         repository: CoreDataRepository,
         @ApplicationContext context: Context,
+        incomingPresets: IncomingPresets,
     ) : this(
         presetStore = presetStore,
         network = { repository.meshNetwork },
-        exportDirectory = File(context.cacheDir, "shared")
+        exportDirectory = File(context.cacheDir, "shared"),
+        incomingPresets = incomingPresets
     )
 
     private val _presets = MutableStateFlow<List<NodePreset>>(emptyList())
@@ -96,4 +99,10 @@ class PresetsViewModel internal constructor(
             refresh()
         }
     }
+
+    /** The files that other apps opened or shared with this app, waiting to be imported. */
+    val incoming = incomingPresets.files
+
+    /** Forgets the incoming files once they have been read. */
+    fun onIncomingHandled() = incomingPresets.clear()
 }
