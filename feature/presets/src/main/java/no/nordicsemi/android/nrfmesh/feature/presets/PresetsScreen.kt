@@ -4,12 +4,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import no.nordicsemi.android.nrfmesh.core.data.preset.PresetImport
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -52,12 +51,15 @@ import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import no.nordicsemi.android.nrfmesh.core.data.preset.NodePreset
 import no.nordicsemi.android.nrfmesh.core.data.preset.sortedBy
 import no.nordicsemi.android.nrfmesh.core.ui.BottomInsetSpacer
 import no.nordicsemi.android.nrfmesh.core.ui.ElevatedCardItem
+import no.nordicsemi.android.nrfmesh.core.ui.MeshAlertDialog
+import no.nordicsemi.android.nrfmesh.core.ui.MeshSingleLineListItem
 import no.nordicsemi.android.nrfmesh.core.ui.SwipeToDeleteBackground
 import no.nordicsemi.android.nrfmesh.core.ui.MeshNoItemsAvailable
 import no.nordicsemi.android.nrfmesh.core.ui.ListSort
@@ -286,6 +288,8 @@ private fun PresetItem(
         ) else CardDefaults.outlinedCardColors(),
         imageVector = if (isSelected) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder,
         title = preset.name,
+        // The second line tells when it was saved, so it is not cut off.
+        subtitlesMaxLines = 2,
         subtitle = buildString {
             append(
                 stringResource(
@@ -315,46 +319,30 @@ private fun PresetItem(
     )
 }
 
-/** Shows what is in the files that were picked and asks whether to save them as presets. */
+/** Shows the presets in the files that were picked and asks whether to save them. */
 @Composable
 private fun ImportPresetsDialog(
     presets: List<NodePreset>,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    MeshAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(pluralStringResource(R.plurals.label_preset_import_title, presets.size, presets.size))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                presets.forEach { preset ->
-                    Column {
-                        Text(text = preset.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = stringResource(
-                                R.string.label_presets_summary,
-                                pluralStringResource(
-                                    R.plurals.label_presets_count_elements,
-                                    preset.elementCount,
-                                    preset.elementCount
-                                ),
-                                pluralStringResource(
-                                    R.plurals.label_presets_count_models,
-                                    preset.modelCount,
-                                    preset.modelCount
-                                )
-                            ),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+        title = pluralStringResource(R.plurals.label_preset_import_title, presets.size, presets.size),
+        confirmButtonText = stringResource(R.string.action_preset_import),
+        onConfirmClick = onConfirm,
+        onDismissClick = onDismiss
+    ) {
+        Column(modifier = Modifier.verticalScroll(state = rememberScrollState())) {
+            presets.forEach { preset ->
+                MeshSingleLineListItem(
+                    imageVector = Icons.Outlined.BookmarkBorder,
+                    title = preset.name,
+                    titleTextOverflow = TextOverflow.Ellipsis
+                )
             }
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_preset_import)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_preset_cancel)) } }
-    )
+        }
+    }
 }
 
 /** Shares the [files] with the app picked in the Android Sharesheet. */
@@ -368,5 +356,10 @@ private fun share(context: Context, files: List<File>) {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     if (uris.size == 1) intent.putExtra(Intent.EXTRA_STREAM, uris.first())
     else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    // The files are also in the clip, which is what gives the sharesheet access to them for its
+    // preview. Without it the sharesheet is denied reading them.
+    intent.clipData = ClipData.newRawUri(null, uris.first()).also { clip ->
+        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+    }
     context.startActivity(Intent.createChooser(intent, null))
 }

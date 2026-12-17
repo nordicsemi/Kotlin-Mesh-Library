@@ -18,7 +18,6 @@
     <string name="label_share">Share</string>
     <string name="label_preset_import">Import</string>
     <string name="action_preset_import">Import</string>
-    <string name="action_preset_cancel">Cancel</string>
     <plurals name="label_preset_import_title">
         <item quantity="one">Import preset</item>
         <item quantity="other">Import %d presets</item>
