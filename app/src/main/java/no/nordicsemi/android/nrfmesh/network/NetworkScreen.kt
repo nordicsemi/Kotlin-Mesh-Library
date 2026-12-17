@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -274,7 +276,16 @@ private fun NetworkContent(
             contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             ),
-            snackbarHost = { SnackbarHost(hostState = appState.snackbarHostState) },
+            // The content is edge to edge, so the snackbar keeps clear of the navigation bar or
+            // the taskbar, and of the keyboard.
+            snackbarHost = {
+                SnackbarHost(
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                    ),
+                    hostState = appState.snackbarHostState
+                )
+            },
             topBar = {
                 // While nodes are selected the app bar shows how many, and an X to clear them.
                 val selectedCount = appState.selectedNodeIds.size
