@@ -47,6 +47,25 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -112,6 +131,9 @@ import no.nordicsemi.android.nrfmesh.network.util.title
 import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.uuid.Uuid
+
+// The narrowest a pane can be resized to, which leaves enough room for text fields.
+private val MinPaneWidth = 320.dp
 
 @Composable
 internal fun NetworkScreen(
@@ -258,7 +280,61 @@ private fun NetworkContent(
     ) {
         val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
         val bottomSheetStrategy = remember { BottomSheetSceneStrategy<NavKey>() }
-        val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
+        // The handle to resize panes is only available when two panes are shown, so at most two
+        // panes are shown at a time. The list makes room for the extra pane when it is opened.
+        val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+            .copy(maxHorizontalPartitions = 2)
+        // Bounds of the panes in the window, used to stop resizing at the minimum width of a pane.
+        var panesBounds by remember { mutableStateOf(Rect.Zero) }
+        val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
+            directive = directive,
+            paneExpansionState = rememberPaneExpansionState(),
+            paneExpansionDragHandle = { state ->
+                val density = LocalDensity.current
+                val interactionSource = remember { MutableInteractionSource() }
+                var handleCenter by remember { mutableFloatStateOf(0f) }
+                // Width of the first pane while dragging, as the handle is placed a frame later.
+                var firstPaneWidth by remember { mutableFloatStateOf(Float.NaN) }
+                val draggableState = rememberDraggableState { delta ->
+                    val spacer = with(density) { directive.horizontalPartitionSpacerSize.toPx() }
+                    val minWidth = with(density) { MinPaneWidth.toPx() }
+                    val maxFirstPaneWidth = panesBounds.width - spacer - minWidth
+                    if (maxFirstPaneWidth >= minWidth) {
+                        if (firstPaneWidth.isNaN()) {
+                            firstPaneWidth = handleCenter - panesBounds.left - spacer / 2
+                        }
+                        firstPaneWidth = (firstPaneWidth + delta).coerceIn(minWidth, maxFirstPaneWidth)
+                        state.setFirstPaneWidth(firstPaneWidth.roundToInt())
+                    }
+                }
+                // The outer box takes the handle's place in the layout. The drag is handled by the
+                // inner box, which stops at the minimum width of the panes.
+                Box(
+                    modifier = Modifier.paneExpansionDraggable(
+                        state = state,
+                        minTouchTargetSize = LocalMinimumInteractiveComponentSize.current,
+                        interactionSource = interactionSource
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned {
+                                handleCenter = it.positionInWindow().x + it.size.width / 2f
+                            }
+                            .draggable(
+                                state = draggableState,
+                                orientation = Orientation.Horizontal,
+                                interactionSource = interactionSource,
+                                onDragStarted = { firstPaneWidth = Float.NaN }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        VerticalDragHandle(interactionSource = interactionSource)
+                    }
+                }
+            }
+        )
         val entryProvider = entryProvider {
             localNodeEntry(navigator = navigator)
             nodesEntry(
@@ -452,7 +528,8 @@ private fun NetworkContent(
             NavDisplay(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues = padding),
+                    .padding(paddingValues = padding)
+                    .onGloballyPositioned { panesBounds = it.boundsInWindow() },
                 entries = entries,
                 sceneStrategies = sceneStrategies,
                 onBack = navigator::goBack
