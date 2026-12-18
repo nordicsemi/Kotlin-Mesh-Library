@@ -24,6 +24,8 @@
     <string name="label_no_models_selected">Select Models to Control</string>
     <string name="label_select_model_rationale">Select a subscribed model from the list to control.</string>
     <string name="label_no_groups_currently_added_rationale">Create a Group and subscribe some model(s) to control them simultaneously.</string>
+    <string name="label_group_in_use_by">%1$s cannot be deleted as it is used by %2$s of %3$s on %4$s. Remove its subscriptions and publications first.</string>
+    <string name="label_group_in_use_cannot_delete">%1$s cannot be deleted as it is in use. Remove its subscriptions and publications first.</string>
     <string name="label_delete_group_rationale">Removes this group from the network.</string>
     <string name="label_delete">Delete Group</string>
     <plurals name="label_models_count">

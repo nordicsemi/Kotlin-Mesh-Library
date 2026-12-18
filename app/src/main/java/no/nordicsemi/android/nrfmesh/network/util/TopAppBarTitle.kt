@@ -24,6 +24,8 @@ import no.nordicsemi.android.nrfmesh.feature.export.navigation.ExportKey
 import no.nordicsemi.android.nrfmesh.feature.groups.group.controls.navigation.GroupControlsKey
 import no.nordicsemi.android.nrfmesh.feature.groups.group.navigation.GroupKey
 import no.nordicsemi.android.nrfmesh.feature.ivindex.navigation.IvIndexContentKey
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetContentKey
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import no.nordicsemi.android.nrfmesh.feature.model.dfu.navigation.FirmwareInformationKey
 import no.nordicsemi.android.nrfmesh.feature.model.navigation.ModelKey
 import no.nordicsemi.android.nrfmesh.feature.model.navigation.RelatedModelsKey
@@ -31,6 +33,7 @@ import no.nordicsemi.android.nrfmesh.feature.network.keys.key.navigation.Network
 import no.nordicsemi.android.nrfmesh.feature.network.keys.navigation.NetworkKeysContentKey
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.element.navigation.ElementKey
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.scenes.navigation.NodeScenesKey
+import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.QuickConfigurationKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.navigation.ProvisionersContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.provisioner.navigation.ProvisionerContentKey
 import no.nordicsemi.android.nrfmesh.feature.provisioners.provisioner.ranges.navigation.GroupRangesContentKey
@@ -74,6 +77,11 @@ internal fun title(
     is NodesKey -> resources.getString(R.string.label_nodes)
     is NodeKey -> network.node(uuid = Uuid.parse(uuidString = key.nodeUuid))?.name
         ?: resources.getString(R.string.label_unknown)
+
+    // Quick Configuration is shown on top of the node or the nodes, so the app bar keeps showing them.
+    is QuickConfigurationKey -> key.nodeUuids.singleOrNull()
+        ?.let { network.node(uuid = Uuid.parse(uuidString = it))?.name }
+        ?: resources.getString(R.string.label_nodes)
 
     is ConfigNetKeysKey -> if (isCompactWidth) resources.getString(R.string.label_network_keys)
     else network.node(uuid = Uuid.parse(uuidString = key.uuid))?.name
@@ -203,6 +211,12 @@ internal fun title(
 
     is IvIndexContentKey -> if (isCompactWidth)
         resources.getString(R.string.label_iv_index)
+    else resources.getString(R.string.label_settings)
+
+    is PresetContentKey -> key.name
+
+    is PresetsContentKey -> if (isCompactWidth)
+        resources.getString(R.string.label_presets)
     else resources.getString(R.string.label_settings)
 
     is DeveloperSettingsContentKey -> if (isCompactWidth)

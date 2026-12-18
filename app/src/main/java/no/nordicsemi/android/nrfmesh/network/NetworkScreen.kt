@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import no.nordicsemi.android.nrfmesh.core.navigation.NodeSelectionAction
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -40,8 +44,34 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import no.nordicsemi.android.nrfmesh.feature.presets.IncomingPresetsViewModel
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +115,8 @@ import no.nordicsemi.android.nrfmesh.feature.export.navigation.ExportKey
 import no.nordicsemi.android.nrfmesh.feature.export.navigation.exportEntry
 import no.nordicsemi.android.nrfmesh.feature.groups.navigation.groupsEntry
 import no.nordicsemi.android.nrfmesh.feature.localnode.navigation.localNodeEntry
+import no.nordicsemi.android.nrfmesh.feature.nodes.SavePresetDialogs
+import no.nordicsemi.android.nrfmesh.feature.nodes.R as NodesR
 import no.nordicsemi.android.nrfmesh.feature.nodes.navigation.nodesEntry
 import no.nordicsemi.android.nrfmesh.feature.provisioning.navigation.provisioningEntry
 import no.nordicsemi.android.nrfmesh.feature.proxy.navigation.proxyEntry
@@ -100,6 +132,9 @@ import no.nordicsemi.kotlin.mesh.core.model.MeshNetwork
 import no.nordicsemi.kotlin.mesh.core.model.Node
 import kotlin.uuid.Uuid
 
+// The narrowest a pane can be resized to, which leaves enough room for text fields.
+private val MinPaneWidth = 320.dp
+
 @Composable
 internal fun NetworkScreen(
     appState: MeshAppState,
@@ -113,6 +148,7 @@ internal fun NetworkScreen(
     isCompactWidth: Boolean = isCompactWidth(),
     resetMeshNetworkUiState: () -> Unit,
     startAttentionTimer: (Node) -> Unit,
+    savePreset: (Node, String) -> String,
     resetMessageState: () -> Unit,
 ) {
     when (uiState.networkState) {
@@ -148,6 +184,7 @@ internal fun NetworkScreen(
                 onImportErrorAcknowledged = onImportErrorAcknowledged,
                 onProvisionerSelectionPrompted = onProvisionerSelectionPrompted,
                 startAttentionTimer = startAttentionTimer,
+                savePreset = savePreset,
                 messageState = uiState.messageState,
                 resetMessageState = resetMessageState,
             )
@@ -185,11 +222,13 @@ private fun NetworkContent(
     topAppBarTitle: String,
     navigateToWizard: () -> Unit,
     startAttentionTimer: (Node) -> Unit,
+    savePreset: (Node, String) -> String,
     messageState: MessageState,
     resetMessageState: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var showResetNetworkDialog by rememberSaveable { mutableStateOf(false) }
+    var presetNodeUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var autoConfigurationHealthServerNode by remember { mutableStateOf<Node?>(null) }
     val identify: (Node) -> Unit = { node ->
         val healthServerModel = node.primaryElement.models.firstOrNull { it.isHealthServer }
@@ -202,6 +241,16 @@ private fun NetworkContent(
         }
     }
     val navigator = remember { Navigator(appState.navigationState) }
+    // Presets that other apps opened or shared with this app are imported from the Presets screen.
+    val incomingPresets by hiltViewModel<IncomingPresetsViewModel>().files.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingPresets.isNotEmpty()) {
+        if (incomingPresets.isEmpty() || appState.navigationState.currentKey is PresetsContentKey) {
+            return@LaunchedEffect
+        }
+        val settings = MESH_TOP_LEVEL_NAV_ITEMS.keys.filterIsInstance<SettingsKey>().first()
+        navigator.navigate(key = settings)
+        navigator.navigateFrom(parent = settings, key = PresetsContentKey)
+    }
     NavigationSuiteScaffold(
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
@@ -231,7 +280,61 @@ private fun NetworkContent(
     ) {
         val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
         val bottomSheetStrategy = remember { BottomSheetSceneStrategy<NavKey>() }
-        val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>()
+        // The handle to resize panes is only available when two panes are shown, so at most two
+        // panes are shown at a time. The list makes room for the extra pane when it is opened.
+        val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+            .copy(maxHorizontalPartitions = 2)
+        // Bounds of the panes in the window, used to stop resizing at the minimum width of a pane.
+        var panesBounds by remember { mutableStateOf(Rect.Zero) }
+        val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
+            directive = directive,
+            paneExpansionState = rememberPaneExpansionState(),
+            paneExpansionDragHandle = { state ->
+                val density = LocalDensity.current
+                val interactionSource = remember { MutableInteractionSource() }
+                var handleCenter by remember { mutableFloatStateOf(0f) }
+                // Width of the first pane while dragging, as the handle is placed a frame later.
+                var firstPaneWidth by remember { mutableFloatStateOf(Float.NaN) }
+                val draggableState = rememberDraggableState { delta ->
+                    val spacer = with(density) { directive.horizontalPartitionSpacerSize.toPx() }
+                    val minWidth = with(density) { MinPaneWidth.toPx() }
+                    val maxFirstPaneWidth = panesBounds.width - spacer - minWidth
+                    if (maxFirstPaneWidth >= minWidth) {
+                        if (firstPaneWidth.isNaN()) {
+                            firstPaneWidth = handleCenter - panesBounds.left - spacer / 2
+                        }
+                        firstPaneWidth = (firstPaneWidth + delta).coerceIn(minWidth, maxFirstPaneWidth)
+                        state.setFirstPaneWidth(firstPaneWidth.roundToInt())
+                    }
+                }
+                // The outer box takes the handle's place in the layout. The drag is handled by the
+                // inner box, which stops at the minimum width of the panes.
+                Box(
+                    modifier = Modifier.paneExpansionDraggable(
+                        state = state,
+                        minTouchTargetSize = LocalMinimumInteractiveComponentSize.current,
+                        interactionSource = interactionSource
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned {
+                                handleCenter = it.positionInWindow().x + it.size.width / 2f
+                            }
+                            .draggable(
+                                state = draggableState,
+                                orientation = Orientation.Horizontal,
+                                interactionSource = interactionSource,
+                                onDragStarted = { firstPaneWidth = Float.NaN }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        VerticalDragHandle(interactionSource = interactionSource)
+                    }
+                }
+            }
+        )
         val entryProvider = entryProvider {
             localNodeEntry(navigator = navigator)
             nodesEntry(
@@ -263,13 +366,38 @@ private fun NetworkContent(
             contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             ),
-            snackbarHost = { SnackbarHost(hostState = appState.snackbarHostState) },
+            // The content is edge to edge, so the snackbar keeps clear of the navigation bar or
+            // the taskbar, and of the keyboard.
+            snackbarHost = {
+                SnackbarHost(
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                    ),
+                    hostState = appState.snackbarHostState
+                )
+            },
             topBar = {
+                // While nodes are selected the app bar shows how many, and an X to clear them.
+                val selectedCount = appState.selectedNodeIds.size
+                val selecting = selectedCount > 0 && appState.navigationState.currentKey is NodesKey
                 NordicAppBar(
-                    title = { Text(text = topAppBarTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    backButtonIcon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    showBackButton = appState.showBackButton,
+                    title = {
+                        Text(
+                            text = if (selecting) {
+                                stringResource(R.string.label_nodes_selected, selectedCount)
+                            } else topAppBarTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    backButtonIcon = if (selecting) Icons.Outlined.Close
+                    else Icons.AutoMirrored.Outlined.ArrowBack,
+                    showBackButton = selecting || appState.showBackButton,
                     onNavigationButtonClick = {
+                        if (selecting) {
+                            appState.selectedNodeIds = emptyList()
+                            return@NordicAppBar
+                        }
                         // TODO to be clarified as of now uses the back button behaviour from tbe
                         //  NavDisplay's NavigationBackHandler
                         // If `enabled` becomes stale (e.g., it was set to false but a gesture was
@@ -279,7 +407,41 @@ private fun NetworkContent(
                         repeat(entries.size - scene.previousEntries.size) { navigator.goBack() }
                     },
                     actions = {
-                        if (appState.navigationState.currentKey is NodesKey) {
+                        if (selecting) {
+                            IconButton(onClick = { appState.selectionAction = NodeSelectionAction.SavePreset }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkAdd,
+                                    contentDescription = stringResource(NodesR.string.label_save_preset)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    navigator.navigate(
+                                        key = QuickConfigurationKey(nodeUuids = appState.selectedNodeIds)
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoFixHigh,
+                                    contentDescription = stringResource(R.string.label_quick_configuration)
+                                )
+                            }
+                            // The local provisioner node cannot be removed.
+                            IconButton(
+                                enabled = remember(networkVersion, selectedCount) {
+                                    network.nodes.none {
+                                        it.isLocalProvisioner && it.uuid.toString() in appState.selectedNodeIds
+                                    }
+                                },
+                                onClick = { appState.selectionAction = NodeSelectionAction.Remove }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteForever,
+                                    contentDescription = stringResource(NodesR.string.label_remove)
+                                )
+                            }
+                        }
+                        if (appState.navigationState.currentKey is NodesKey && !selecting) {
                             TextButton(
                                 onClick = dropUnlessResumed {
                                     navigator.navigate(key = FirmwareUpdateKey)
@@ -338,6 +500,17 @@ private fun NetworkContent(
                                 enabled = remember(networkVersion, node) {
                                     node.isCompositionDataReceived
                                 },
+                                onClick = { presetNodeUuid = nodeUuid }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.BookmarkAdd,
+                                    contentDescription = stringResource(NodesR.string.label_save_as_preset)
+                                )
+                            }
+                            IconButton(
+                                enabled = remember(networkVersion, node) {
+                                    node.isCompositionDataReceived
+                                },
                                 onClick = {
                                     navigator.navigate(key = QuickConfigurationKey(nodeUuid = nodeUuid))
                                 }
@@ -355,10 +528,21 @@ private fun NetworkContent(
             NavDisplay(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues = padding),
+                    .padding(paddingValues = padding)
+                    .onGloballyPositioned { panesBounds = it.boundsInWindow() },
                 entries = entries,
                 sceneStrategies = sceneStrategies,
                 onBack = navigator::goBack
+            )
+        }
+        presetNodeUuid?.let { uuid ->
+            val presetNode = network.node(Uuid.parse(uuid))
+            if (presetNode == null) presetNodeUuid = null
+            else SavePresetDialogs(
+                nodeName = presetNode.name,
+                count = 1,
+                onDismiss = { presetNodeUuid = null },
+                onSave = { listOf(savePreset(presetNode, it)) }
             )
         }
         if (showResetNetworkDialog) {

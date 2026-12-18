@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="label_no_presets">No presets saved</string>
+    <string name="label_no_presets_rationale">Once a node is configured and saved as preset, they will appear here. Presets can then be applied to other nodes using Quick Configuration.</string>
+    <plurals name="label_presets_count_elements">
+        <item quantity="one">%d element</item>
+        <item quantity="other">%d elements</item>
+    </plurals>
+    <plurals name="label_presets_count_models">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="label_presets_summary">%1$s, %2$s</string>
+    <string name="label_preset_saved_at">Saved %1$s</string>
+    <string name="label_presets_default">In-App</string>
+    <string name="label_presets_user">User presets</string>
+    <string name="label_no_user_presets_hint">Go to Network and select a node to save as a preset.</string>
+    <string name="label_share">Share</string>
+    <string name="label_preset_import">Import</string>
+    <string name="action_preset_import">Import</string>
+    <plurals name="label_preset_import_title">
+        <item quantity="one">Import preset</item>
+        <item quantity="other">Import %d presets</item>
+    </plurals>
+    <string name="label_preset_import_network">This is a network, not a preset.</string>
+    <string name="label_preset_import_no_models">This preset has no models.</string>
+    <string name="label_preset_import_invalid">This is not a valid preset.</string>
+    <plurals name="label_preset_import_invalid_many">
+        <item quantity="one">%d file could not be imported.</item>
+        <item quantity="other">%d files could not be imported.</item>
+    </plurals>
+    <string name="label_clear_selection">Clear selection</string>
+    <string name="label_preset_deleted">%1$s deleted.</string>
+    <string name="action_preset_undo">Undo</string>
+    <string name="label_preset_not_found">Preset not found</string>
+    <string name="label_preset_settings">Settings</string>
+    <string name="label_preset_keys">Keys</string>
+    <string name="label_preset_network_keys">Network keys</string>
+    <string name="label_preset_application_keys">Application keys</string>
+    <string name="label_preset_element">Element %1$d</string>
+    <string name="label_preset_elements">Elements</string>
+    <string name="label_preset_sig">Bluetooth SIG</string>
+    <string name="label_preset_unknown_vendor">Unknown Vendor</string>
+    <string name="label_preset_not_configured">Nothing to apply</string>
+    <string name="label_preset_ttl">Default TTL</string>
+    <string name="label_preset_beacon">Secure Network Beacon</string>
+    <string name="label_preset_network_transmit">Network transmit</string>
+    <string name="label_preset_transmit">%1$d x %2$d ms</string>
+    <string name="label_preset_relay">Relay</string>
+    <string name="label_preset_proxy">GATT Proxy</string>
+    <string name="label_preset_friend">Friend</string>
+    <string name="label_preset_enabled">Enabled</string>
+    <string name="label_preset_disabled">Disabled</string>
+    <string name="label_preset_bound">Bound to application keys %1$s</string>
+    <string name="label_preset_subscribed">Subscribes to %1$s</string>
+    <string name="label_preset_publishes">Publishes to %1$s using key %2$d</string>
+</resources>

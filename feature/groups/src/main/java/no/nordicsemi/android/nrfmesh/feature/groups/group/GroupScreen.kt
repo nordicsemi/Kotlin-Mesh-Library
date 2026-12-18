@@ -1,6 +1,7 @@
 package no.nordicsemi.android.nrfmesh.feature.groups.group
 
 import no.nordicsemi.android.nrfmesh.core.ui.BottomInsetSpacer
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no.nordicsemi.android.nrfmesh.core.common.isGenericLevelServer
@@ -45,6 +47,7 @@ import no.nordicsemi.kotlin.mesh.core.model.GroupAddress
 import no.nordicsemi.kotlin.mesh.core.model.Model
 import no.nordicsemi.kotlin.mesh.core.model.ModelId
 import no.nordicsemi.kotlin.mesh.core.model.PrimaryGroupAddress
+import no.nordicsemi.kotlin.mesh.core.model.SubscriptionAddress
 import no.nordicsemi.kotlin.mesh.core.model.VirtualAddress
 
 @Composable
@@ -175,6 +178,28 @@ private fun AddressRow(address: PrimaryGroupAddress) {
     )
 }
 
+/**
+ * Describes why the group cannot be deleted, naming the first model, element and node using it.
+ */
+private fun Group.inUseMessage(context: Context): String {
+    network?.nodes?.forEach { node ->
+        node.elements.forEachIndexed { index, element ->
+            element.models.firstOrNull {
+                it.publish?.address == address || it.subscribe.contains(address as SubscriptionAddress)
+            }?.let { model ->
+                return context.getString(
+                    R.string.label_group_in_use_by,
+                    name,
+                    model.name(),
+                    element.name ?: context.getString(R.string.label_element_n, index + 1),
+                    node.name
+                )
+            }
+        }
+    }
+    return context.getString(R.string.label_group_in_use_cannot_delete, name)
+}
+
 @Composable
 private fun DeleteGroup(
     snackbarHostState: SnackbarHostState,
@@ -182,6 +207,7 @@ private fun DeleteGroup(
     deleteGroup: (Group) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     ElevatedCardItem(
         modifier = Modifier.padding(horizontal = 16.dp),
         imageVector = Icons.Outlined.Delete,
@@ -192,7 +218,9 @@ private fun DeleteGroup(
             border = BorderStroke(width = 1.dp, color = Color.Red),
             onClick = {
                 scope.launch {
-                    if (group.isUsed) snackbarHostState.showSnackbar(message = group.name)
+                    if (group.isUsed) snackbarHostState.showSnackbar(
+                        message = group.inUseMessage(context = context)
+                    )
                     else deleteGroup(group)
                 }
             },

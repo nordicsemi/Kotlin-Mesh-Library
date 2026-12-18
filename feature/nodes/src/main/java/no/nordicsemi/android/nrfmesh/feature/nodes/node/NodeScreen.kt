@@ -107,6 +107,7 @@ internal fun NodeScreen(
     onReconfigCompletePressed: () -> Unit,
     onCancelPressed: () -> Unit,
     onRetryPressed: () -> Unit,
+    onQuickConfigurationClicked: () -> Unit,
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
     // The state is reset when tasks are enqueued, so that the sheet is shown even if the screen was
@@ -253,7 +254,7 @@ internal fun NodeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = stringResource(id = R.string.label_node_deletion)
             )
-            ResetRow(messageState = messageState, navigateBack = navigateBack, send = send)
+            ResetRow(messageState = messageState, send = send)
             RemoveNode(
                 navigateBack = navigateBack,
                 removeNode = removeNode
@@ -271,6 +272,11 @@ internal fun NodeScreen(
                 onCancelPressed = {
                     showConfigurationTasks = false
                     onCancelPressed()
+                },
+                onQuickConfigurationPressed = {
+                    showConfigurationTasks = false
+                    onReconfigCompletePressed()
+                    onQuickConfigurationClicked()
                 }
             )
         }
@@ -642,7 +648,6 @@ private fun ExclusionRow(isExcluded: Boolean, onExcluded: (Boolean) -> Unit) {
 private fun ResetRow(
     messageState: MessageState,
     send: (AcknowledgedConfigMessage) -> Unit,
-    navigateBack: () -> Unit,
 ) {
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     ElevatedCardItem(

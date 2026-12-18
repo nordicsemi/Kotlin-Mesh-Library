@@ -443,7 +443,7 @@ private fun FilterSection(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        addresses.forEach { address ->
+        visibleFilterAddresses(isConnected = isConnected, addresses = addresses).forEach { address ->
             key(address.toHexString()) {
                 SwipeToDismissAddress(
                     network = network,
@@ -659,3 +659,10 @@ private fun ProxyFilterAddress.title(nodes: List<Node>, groups: List<Group>) =
 private fun ProxyFilterAddress.subtitle(network: MeshNetwork) = takeIf { it is UnicastAddress }
     ?.let { network.node(address = address)?.name ?: stringResource(R.string.label_unknown) }
     ?: ""
+
+
+/** The filter lives on the connected proxy, so nothing is listed without a connection. */
+internal fun visibleFilterAddresses(
+    isConnected: Boolean,
+    addresses: List<ProxyFilterAddress>,
+): List<ProxyFilterAddress> = if (isConnected) addresses else emptyList()

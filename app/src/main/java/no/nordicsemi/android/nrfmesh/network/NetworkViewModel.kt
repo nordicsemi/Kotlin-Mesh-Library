@@ -17,6 +17,7 @@ import no.nordicsemi.android.nrfmesh.core.common.Failed
 import no.nordicsemi.android.nrfmesh.core.common.MessageState
 import no.nordicsemi.android.nrfmesh.core.common.NotStarted
 import no.nordicsemi.android.nrfmesh.core.data.CoreDataRepository
+import no.nordicsemi.android.nrfmesh.core.data.preset.NodePresetStore
 import no.nordicsemi.android.nrfmesh.core.data.storage.MeshSecurePropertiesStorage
 import no.nordicsemi.android.nrfmesh.network.util.ImportState
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigAppKeyAdd
@@ -33,6 +34,7 @@ import kotlin.uuid.Uuid
 class NetworkViewModel @Inject constructor(
     private val repository: CoreDataRepository,
     private val storage: MeshSecurePropertiesStorage,
+    private val presetStore: NodePresetStore,
 ) : ViewModel() {
     private lateinit var meshNetwork: MeshNetwork
     private var provisionerPromptedFor: Uuid? = null
@@ -151,6 +153,10 @@ class NetworkViewModel @Inject constructor(
     internal fun onImportErrorAcknowledged() {
         uiState.update { it.copy(importState = ImportState.Unknown) }
     }
+
+    /** Saves the configuration of the [node] as a preset and returns the name it was saved with. */
+    internal fun savePreset(node: Node, name: String): String =
+        presetStore.save(node = node, name = name.trim().ifBlank { node.name }).name
 
     /**
      * This method sends a [HealthAttentionSetUnacknowledged] message to the health server model

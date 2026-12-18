@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.rounded.Tag
@@ -24,8 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import no.nordicsemi.android.nrfmesh.core.navigation.ClickableSetting
@@ -47,6 +48,7 @@ internal fun SettingsListScreen(
     navigateToApplicationKeys: () -> Unit,
     navigateToScenes: () -> Unit,
     navigateToIvIndex: () -> Unit,
+    navigateToPresets: () -> Unit,
     navigateToDeveloperSettings: () -> Unit,
 ) {
     when (uiState.networkState) {
@@ -61,6 +63,7 @@ internal fun SettingsListScreen(
                 onApplicationKeysPressed = navigateToApplicationKeys,
                 onScenesPressed = navigateToScenes,
                 onIvIndexPressed = navigateToIvIndex,
+                onPresetsPressed = navigateToPresets,
                 onDeveloperSettingsPressed = navigateToDeveloperSettings
             )
         }
@@ -82,6 +85,7 @@ private fun SettingsScreen(
     onApplicationKeysPressed: () -> Unit,
     onScenesPressed: () -> Unit,
     onIvIndexPressed: () -> Unit,
+    onPresetsPressed: () -> Unit,
     onDeveloperSettingsPressed: () -> Unit,
 ) {
     Column(
@@ -126,6 +130,10 @@ private fun SettingsScreen(
                 .padding(horizontal = 16.dp)
                 .padding(vertical = 8.dp),
             title = stringResource(R.string.label_advanced)
+        )
+        PresetsRow(
+            isSelected = selectedSetting == ClickableSetting.PRESETS && highlightSelectedItem,
+            onPresetsPressed = onPresetsPressed
         )
         DeveloperSettingsRow(onDeveloperSettingsPressed = onDeveloperSettingsPressed)
         SectionTitle(
@@ -284,10 +292,29 @@ private fun LastModifiedTimeRow(timestamp: Instant) {
 }
 
 @Composable
+private fun PresetsRow(isSelected: Boolean, onPresetsPressed: () -> Unit) {
+    ElevatedCardItem(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        colors = when (isSelected) {
+            true -> CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+
+            else -> CardDefaults.outlinedCardColors()
+        },
+        imageVector = Icons.Outlined.Bookmarks,
+        title = stringResource(R.string.label_presets),
+        subtitle = stringResource(R.string.label_presets_rationale),
+        onClick = onPresetsPressed
+    )
+}
+
+@Composable
 private fun DeveloperSettingsRow(onDeveloperSettingsPressed: () -> Unit) {
     ElevatedCardItem(
         modifier = Modifier
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp),
         imageVector = Icons.Outlined.DeveloperMode,
         title = stringResource(R.string.label_developer_settings),
         onClick = onDeveloperSettingsPressed

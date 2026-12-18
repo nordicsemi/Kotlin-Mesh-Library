@@ -4,5 +4,6 @@
     <string name="label_configuration">Configuration</string>
     <string name="label_done">Done</string>
     <string name="label_retry">Retry</string>
+    <string name="label_quick_configuration">Quick Configuration</string>
     <string name="label_cancel">Cancel</string>
 </resources>

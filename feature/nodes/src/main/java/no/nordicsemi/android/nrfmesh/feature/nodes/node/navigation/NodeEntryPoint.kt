@@ -39,6 +39,7 @@ import no.nordicsemi.android.nrfmesh.feature.nodes.node.element.navigation.Eleme
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.element.navigation.elementEntry
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.scenes.navigation.NodeScenesKey
 import no.nordicsemi.android.nrfmesh.feature.nodes.node.scenes.navigation.nodeScenesEntry
+import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.QuickConfigurationKey
 import no.nordicsemi.android.nrfmesh.feature.quickconfiguration.navigation.quickConfigurationEntry
 import no.nordicsemi.kotlin.mesh.core.messages.foundation.configuration.ConfigNodeResetStatus
 
@@ -114,7 +115,10 @@ fun EntryProviderScope<NavKey>.nodeEntry(
                     tasks = uiState.tasks,
                     onReconfigCompletePressed = viewModel::onReconfigCompletePressed,
                     onCancelPressed = viewModel::onCancelPressed,
-                    onRetryPressed = viewModel::onRetryPressed
+                    onRetryPressed = viewModel::onRetryPressed,
+                    onQuickConfigurationClicked = {
+                        navigator.navigate(key = QuickConfigurationKey(nodeUuid = uuid))
+                    }
                 )
                 var showNoNetworkDialog by remember(key1 = uiState.wasNetworkRemoved) { mutableStateOf(uiState.wasNetworkRemoved) }
                 if (showNoNetworkDialog) {
