@@ -81,6 +81,8 @@ fun PresetsScreen(
     onImport: (List<PresetImport.Valid>) -> Unit,
     incoming: List<Uri>,
     onIncomingHandled: () -> Unit,
+    openedId: String? = null,
+    onOpen: (NodePreset) -> Unit = {},
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -173,7 +175,9 @@ fun PresetsScreen(
                     .padding(bottom = 8.dp),
                 title = stringResource(R.string.label_presets_default)
             )
-            defaults.forEach { PresetItem(preset = it) }
+            defaults.forEach {
+                PresetItem(preset = it, isOpened = it.id == openedId, onClick = { onOpen(it) })
+            }
             SortableSectionTitle(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
@@ -267,8 +271,9 @@ fun PresetsScreen(
                             preset = preset,
                             padded = false,
                             isSelected = preset.id in selectedIds,
-                            // A tap selects too once the selection has started.
-                            onClick = { if (selected.isNotEmpty()) onToggle(preset) },
+                            isOpened = preset.id == openedId,
+                            // A tap selects too once the selection has started, otherwise it opens the preset.
+                            onClick = { if (selected.isNotEmpty()) onToggle(preset) else onOpen(preset) },
                             onLongClick = { onToggle(preset) }
                         )
                     }
@@ -284,6 +289,7 @@ private fun PresetItem(
     preset: NodePreset,
     padded: Boolean = true,
     isSelected: Boolean = false,
+    isOpened: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -292,43 +298,34 @@ private fun PresetItem(
             .padding(horizontal = 16.dp)
             .padding(bottom = 8.dp) else Modifier)
             .then(
-                if (onLongClick == null) Modifier else Modifier
+                if (onClick == null && onLongClick == null) Modifier else Modifier
                     .clip(shape = CardDefaults.outlinedShape)
                     .combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
             ),
-        colors = if (isSelected) CardDefaults.outlinedCardColors(
+        colors = if (isSelected || isOpened) CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ) else CardDefaults.outlinedCardColors(),
         imageVector = if (isSelected) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder,
         title = preset.name,
-        // The second line tells when it was saved, so it is not cut off.
-        subtitlesMaxLines = 2,
-        subtitle = buildString {
-            append(
-                stringResource(
-                    R.string.label_presets_summary,
-                    pluralStringResource(
-                        R.plurals.label_presets_count_elements,
-                        preset.elementCount,
-                        preset.elementCount
-                    ),
-                    pluralStringResource(
-                        R.plurals.label_presets_count_models,
-                        preset.modelCount,
-                        preset.modelCount
-                    )
-                )
+        // A preset that was saved tells when, the presets of the app tell what they hold.
+        subtitle = if (preset.savedAt > 0L) {
+            stringResource(
+                R.string.label_preset_saved_at,
+                DateFormat.getDateTimeInstance().format(Date(preset.savedAt))
             )
-            if (preset.savedAt > 0L) {
-                append("\n")
-                append(
-                    stringResource(
-                        R.string.label_preset_saved_at,
-                        DateFormat.getDateTimeInstance().format(Date(preset.savedAt))
-                    )
-                )
-            }
-        }
+        } else stringResource(
+            R.string.label_presets_summary,
+            pluralStringResource(
+                R.plurals.label_presets_count_elements,
+                preset.elementCount,
+                preset.elementCount
+            ),
+            pluralStringResource(
+                R.plurals.label_presets_count_models,
+                preset.modelCount,
+                preset.modelCount
+            )
+        )
     )
 }
 

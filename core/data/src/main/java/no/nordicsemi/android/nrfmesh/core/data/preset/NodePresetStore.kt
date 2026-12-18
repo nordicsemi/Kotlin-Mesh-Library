@@ -45,6 +45,11 @@ class NodePresetStore(
     /** The preset with the given [id], or null. */
     fun preset(id: String): NodePreset? = read(id)
 
+    /** The preset with the given [id], which is either one the user saved or one of the app. */
+    fun find(id: String, network: MeshNetwork? = null): NodePreset? =
+        if (id.startsWith(DEFAULT_PREFIX)) defaultPresets(network = network).firstOrNull { it.id == id }
+        else preset(id)
+
     /**
      * Saves the configuration of the [node] as a new preset.
      *

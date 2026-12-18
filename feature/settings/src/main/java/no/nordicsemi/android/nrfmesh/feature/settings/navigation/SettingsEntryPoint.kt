@@ -107,6 +107,6 @@ fun EntryProviderScope<NavKey>.settingsEntry(appState: AppState, navigator: Navi
     applicationKeysEntry(appState = appState, navigator = navigator)
     scenesEntry(appState = appState, navigator = navigator)
     ivIndexEntry()
-    presetsEntry(appState = appState)
+    presetsEntry(appState = appState, navigator = navigator)
     developerSettingsEntry(appState = appState)
 }

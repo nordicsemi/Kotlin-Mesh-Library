@@ -20,6 +20,7 @@ import no.nordicsemi.android.nrfmesh.feature.developer.navigation.DeveloperSetti
 import no.nordicsemi.android.nrfmesh.feature.groups.group.controls.navigation.GroupControlsKey
 import no.nordicsemi.android.nrfmesh.feature.groups.group.navigation.GroupKey
 import no.nordicsemi.android.nrfmesh.feature.ivindex.navigation.IvIndexContentKey
+import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetContentKey
 import no.nordicsemi.android.nrfmesh.feature.presets.navigation.PresetsContentKey
 import no.nordicsemi.android.nrfmesh.feature.model.dfu.navigation.FirmwareInformationKey
 import no.nordicsemi.android.nrfmesh.feature.model.navigation.ModelKey
@@ -64,6 +65,7 @@ class MeshAppState(
             is ScenesContentKey,
             is IvIndexContentKey,
             is PresetsContentKey,
+            is PresetContentKey,
             is DeveloperSettingsContentKey,
                 -> isCompactWidth
 
