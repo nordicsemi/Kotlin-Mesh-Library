@@ -22,7 +22,7 @@ data object PresetsContentKey : NavKey
 
 /** The preset with the given [id], shown next to the presets. */
 @Serializable
-data class PresetContentKey(val id: String) : NavKey
+data class PresetContentKey(val id: String, val name: String) : NavKey
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState, navigator: Navigator) {
@@ -52,7 +52,7 @@ fun EntryProviderScope<NavKey>.presetsEntry(appState: AppState, navigator: Navig
             incoming = incoming,
             onIncomingHandled = viewModel::onIncomingHandled,
             openedId = openedId.takeIf { !isCompactWidth() },
-            onOpen = { navigator.navigate(key = PresetContentKey(id = it.id)) }
+            onOpen = { navigator.navigate(key = PresetContentKey(id = it.id, name = it.name)) }
         )
     }
     entry<PresetContentKey>(

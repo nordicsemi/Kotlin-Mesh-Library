@@ -213,9 +213,7 @@ internal fun title(
         resources.getString(R.string.label_iv_index)
     else resources.getString(R.string.label_settings)
 
-    is PresetContentKey -> if (isCompactWidth)
-        resources.getString(R.string.label_presets)
-    else resources.getString(R.string.label_settings)
+    is PresetContentKey -> key.name
 
     is PresetsContentKey -> if (isCompactWidth)
         resources.getString(R.string.label_presets)
