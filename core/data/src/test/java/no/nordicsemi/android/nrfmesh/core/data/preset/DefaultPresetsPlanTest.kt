@@ -71,11 +71,12 @@ class DefaultPresetsPlanTest {
         assertTrue(plan.warnings.isEmpty(), plan.warnings.toString())
         // The node does not know the key, so it is sent once before it is bound.
         assertEquals(1, tasks.count { it.message is ConfigAppKeyAdd })
-        assertEquals(4, tasks.count { it.message is ConfigModelAppBind })
+        assertEquals(5, tasks.count { it.message is ConfigModelAppBind })
         assertTrue(tasks.map { it.message }.filterIsInstance<ConfigModelAppBind>()
             .all { it.applicationKeyIndex.toInt() == 0 })
         val publications = tasks.map { it.message }.filterIsInstance<ConfigModelPublicationSet>()
-        assertEquals(4, publications.size)
+        // Every model but the Configuration Server publishes to the group.
+        assertEquals(5, publications.size)
         assertTrue(publications.all { it.publish.address.address == group && it.publish.index.toInt() == 0 })
         // The group did not exist in the network, so it was created.
         assertEquals(listOf("C000"), plan.createdGroups.map { it.name })
@@ -91,8 +92,10 @@ class DefaultPresetsPlanTest {
         val subscriptions = tasks.filter { it.message is ConfigModelSubscriptionAdd }
         assertTrue(subscriptions.isNotEmpty())
         assertTrue(subscriptions.all { (it.message as ConfigModelSubscriptionAdd).address == group })
-        // Each of the four Generic OnOff Servers is subscribed.
-        assertEquals(4, subscriptions.count { it.alreadyApplied == null })
+        // The light only listens to the group.
+        assertTrue(tasks.none { it.message is ConfigModelPublicationSet })
+        // Every model but the Configuration Server is subscribed.
+        assertEquals(5, subscriptions.count { it.alreadyApplied == null })
         assertEquals(listOf("C000"), plan.createdGroups.map { it.name })
     }
 
@@ -116,7 +119,7 @@ class DefaultPresetsPlanTest {
         assertEquals(listOf("C000"), light.createdGroups.map { it.name })
         val subscriptions = light.tasks.filterIsInstance<ConfigTask>()
             .map { it.message }.filterIsInstance<ConfigModelSubscriptionAdd>()
-        assertEquals(4, subscriptions.size)
+        assertEquals(5, subscriptions.size)
         assertTrue(subscriptions.all { it.address == group })
         assertTrue(light.createGroups(network).isEmpty())
         // The control preset publishes to the same group, so it uses the group that was created.
@@ -124,7 +127,7 @@ class DefaultPresetsPlanTest {
         assertTrue(control.createdGroups.isEmpty(), control.createdGroups.toString())
         val publications = control.tasks.filterIsInstance<ConfigTask>()
             .map { it.message }.filterIsInstance<ConfigModelPublicationSet>()
-        assertEquals(4, publications.size)
+        assertEquals(5, publications.size)
         assertTrue(publications.all { it.publish.address.address == group })
     }
 }

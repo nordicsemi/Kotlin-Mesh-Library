@@ -27,6 +27,8 @@ internal object DefaultPresets {
     const val FALLBACK_GROUP = 0xC000
 
     private const val APPLICATION_KEY_INDEX = 0
+    private const val CONFIGURATION_SERVER = "0000"
+    private const val HEALTH_SERVER = "0002"
     private const val GENERIC_ON_OFF_SERVER = "1000"
     private const val GENERIC_ON_OFF_CLIENT = "1001"
     private const val ELEMENTS = 4
@@ -47,9 +49,10 @@ internal object DefaultPresets {
     }
 
     /**
-     * The JSON of the preset with the given [name], which is [LIGHT] or [CONTROL]. Every element of
-     * the light has a Generic OnOff Server that subscribes to the [group]. Every element of the
-     * control has a Generic OnOff Client that publishes to it.
+     * The JSON of the preset with the given [name], which is [LIGHT] or [CONTROL]. Every model but
+     * the Configuration Server is bound to the application key and subscribes to the [group]. The
+     * light has a Generic OnOff Server on every element and only subscribes. The control has a
+     * Generic OnOff Client on every element and also publishes to the group.
      */
     fun json(name: String, group: GroupAddress): String {
         val address = group.address.toHexString(format = HexFormat.UpperCase)
@@ -85,31 +88,36 @@ internal object DefaultPresets {
     private fun element(index: Int, light: Boolean, address: String): JsonElement = buildJsonObject {
         put("index", index)
         put("location", "0000")
-        // The first element also has the models every node has, which are not configured.
+        // The first element also has the models every node has. The Configuration Server uses the
+        // device key, so it cannot be bound to a key.
         put("models", JsonArray(buildList {
             if (index == 0) {
-                add(model(id = "0000"))
-                add(model(id = "0002"))
+                add(bare(id = CONFIGURATION_SERVER))
+                add(configured(id = HEALTH_SERVER, address = address, publishes = !light))
             }
-            add(if (light) lightModel(address) else controlModel(address))
+            add(
+                configured(
+                    id = if (light) GENERIC_ON_OFF_SERVER else GENERIC_ON_OFF_CLIENT,
+                    address = address,
+                    publishes = !light
+                )
+            )
         }))
     }
 
-    private fun model(id: String): JsonObject = buildJsonObject {
+    private fun bare(id: String): JsonObject = buildJsonObject {
         put("modelId", id)
         putJsonArray("bind") { }
         putJsonArray("subscribe") { }
     }
 
-    private fun lightModel(address: String): JsonObject = buildJsonObject {
-        put("modelId", GENERIC_ON_OFF_SERVER)
-        putJsonArray("bind") { add(JsonPrimitive(APPLICATION_KEY_INDEX)) }
-        putJsonArray("subscribe") { add(JsonPrimitive(address)) }
-    }
-
-    private fun controlModel(address: String): JsonObject = buildJsonObject {
-        put("modelId", GENERIC_ON_OFF_CLIENT)
-        putJsonObject("publish") {
+    /**
+     * A model bound to the application key that subscribes to the [address] and, if it [publishes],
+     * publishes to it.
+     */
+    private fun configured(id: String, address: String, publishes: Boolean): JsonObject = buildJsonObject {
+        put("modelId", id)
+        if (publishes) putJsonObject("publish") {
             put("address", address)
             put("index", APPLICATION_KEY_INDEX)
             put("ttl", 7)
@@ -124,6 +132,6 @@ internal object DefaultPresets {
             put("credentials", 0)
         }
         putJsonArray("bind") { add(JsonPrimitive(APPLICATION_KEY_INDEX)) }
-        putJsonArray("subscribe") { }
+        putJsonArray("subscribe") { add(JsonPrimitive(address)) }
     }
 }
