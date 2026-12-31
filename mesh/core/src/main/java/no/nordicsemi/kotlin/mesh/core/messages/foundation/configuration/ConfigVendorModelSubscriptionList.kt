@@ -30,6 +30,7 @@ class ConfigVendorModelSubscriptionList(
     override val parameters: ByteArray
         get() = status.value.toByteArray() +
                 elementAddress.address.toByteArray(order = ByteOrder.LITTLE_ENDIAN) +
+                companyIdentifier.toByteArray(order = ByteOrder.LITTLE_ENDIAN) +
                 modelIdentifier.toByteArray(order = ByteOrder.LITTLE_ENDIAN) +
                 addresses.fold(byteArrayOf()) { acc, address ->
                     acc + address.toByteArray(order = ByteOrder.LITTLE_ENDIAN)

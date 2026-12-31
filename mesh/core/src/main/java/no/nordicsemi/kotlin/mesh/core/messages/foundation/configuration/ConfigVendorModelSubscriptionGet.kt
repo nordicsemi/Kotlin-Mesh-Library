@@ -18,11 +18,12 @@ class ConfigVendorModelSubscriptionGet(
     override val modelId: VendorModelId,
 ) : AcknowledgedConfigMessage, ConfigVendorModelMessage {
     override val opCode = Initializer.opCode
-    override val responseOpCode = ConfigSigModelSubscriptionList.opCode
+    override val responseOpCode = ConfigVendorModelSubscriptionList.opCode
     override val modelIdentifier = modelId.modelIdentifier
     override val companyIdentifier = modelId.companyIdentifier
     override val parameters = byteArrayOf() +
             elementAddress.address.toByteArray(order = ByteOrder.LITTLE_ENDIAN) +
+            companyIdentifier.toByteArray(order = ByteOrder.LITTLE_ENDIAN) +
             modelIdentifier.toByteArray(order = ByteOrder.LITTLE_ENDIAN)
 
     /**
